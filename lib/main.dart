@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 import 'services/notif_service.dart';
+import 'services/church_mode_service.dart';
 import 'services/update_service.dart';
 import 'ui/home_screen.dart';
 
@@ -50,6 +53,7 @@ void main() async {
   );
 
   runApp(GrannyLauncherApp(notifPermissionGranted: notifPermissionGranted));
+  unawaited(ChurchModeService.instance.initialize());
 }
 
 class GrannyLauncherApp extends StatelessWidget {

@@ -208,6 +208,62 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "granny_launcher/church_mode")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "getChurchMode" -> {
+                            result.success(ChurchMode.status(this))
+                        }
+
+                        "setChurchMode" -> {
+                            val enabled =
+                                call.argument<Boolean>("enabled")
+                                    ?: throw IllegalArgumentException("Missing enabled flag")
+                            val places =
+                                call.argument<String>("places")
+                                    ?: throw IllegalArgumentException("Missing places")
+                            ChurchMode.configure(this, enabled, places)
+                            result.success(null)
+                        }
+
+                        "leaveLockTask" -> {
+                            stopLockTask()
+                            result.success(null)
+                        }
+
+                        "openDndAccess", "openDndSettings", "openAppSettings" -> {
+                            stopLockTask()
+                            val intent =
+                                when (call.method) {
+                                    "openDndAccess" -> {
+                                        Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                                    }
+
+                                    "openDndSettings" -> {
+                                        Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)
+                                    }
+
+                                    else -> {
+                                        Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            android.net.Uri.parse("package:$packageName"),
+                                        )
+                                    }
+                                }
+                            startActivity(intent)
+                            result.success(null)
+                        }
+
+                        else -> {
+                            result.notImplemented()
+                        }
+                    }
+                } catch (e: Exception) {
+                    result.error("CHURCH_MODE", e.message, null)
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "granny_launcher/notif_control")
             .setMethodCallHandler { call, result ->
                 val packageName = call.argument<String>("packageName")

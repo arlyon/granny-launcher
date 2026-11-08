@@ -15,6 +15,7 @@ import '../services/app_service.dart';
 import '../services/update_service.dart';
 import 'admin/contact_picker.dart';
 import 'admin/app_picker.dart';
+import 'admin/church_mode_settings.dart';
 
 const _kPin = '1996';
 const _kMaxContacts = 6;
@@ -530,6 +531,8 @@ class _AdminSettingsState extends State<_AdminSettings> {
         _buildBackgroundSection(),
         const SizedBox(height: 24),
         _buildUiScaleSection(),
+        const SizedBox(height: 24),
+        const ChurchModeSettings(),
         const SizedBox(height: 24),
         _buildKioskSection(),
         const SizedBox(height: 24),
