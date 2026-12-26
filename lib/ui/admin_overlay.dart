@@ -13,6 +13,7 @@ import '../services/storage_service.dart';
 import '../services/contacts_service.dart';
 import '../services/app_service.dart';
 import '../services/update_service.dart';
+import '../services/notif_service.dart';
 import 'admin/contact_picker.dart';
 import 'admin/app_picker.dart';
 import 'admin/church_mode_settings.dart';
@@ -85,16 +86,19 @@ class _AdminOverlayState extends State<AdminOverlay>
         title: Text(
           _unlocked ? 'Admin Settings' : 'Admin Access',
           style: const TextStyle(
-            color: Color(0xFFFFFF00),
-            fontSize: 24,
+            color: Color(0xFFF2F5FA),
+            fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
         ),
         actions: _unlocked
             ? [
                 IconButton(
-                  icon: const Icon(Icons.settings_outlined,
-                      color: Colors.white, size: 32),
+                  icon: const Icon(
+                    Icons.settings_outlined,
+                    color: Colors.white,
+                    size: 32,
+                  ),
                   tooltip: 'Android Settings',
                   onPressed: () async {
                     const channel = MethodChannel('granny_launcher/system');
@@ -138,7 +142,7 @@ class _AdminOverlayState extends State<AdminOverlay>
 
     final focusedTheme = defaultTheme.copyWith(
       decoration: defaultTheme.decoration!.copyWith(
-        border: Border.all(color: const Color(0xFFFFFF00), width: 2),
+        border: Border.all(color: const Color(0xFF9DCCFF), width: 2),
       ),
     );
 
@@ -148,7 +152,7 @@ class _AdminOverlayState extends State<AdminOverlay>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.lock_outline, color: Color(0xFFFFFF00), size: 80),
+            const Icon(Icons.lock_outline, color: Color(0xFF9DCCFF), size: 56),
             const SizedBox(height: 32),
             const Text(
               'Enter PIN',
@@ -199,8 +203,25 @@ class _AdminOverlayState extends State<AdminOverlay>
 // Admin settings (shown after correct PIN)
 // ---------------------------------------------------------------------------
 
+enum _Page {
+  contacts('Contacts', Icons.people_outline),
+  apps('Apps', Icons.apps),
+  appearance('Appearance', Icons.text_fields),
+  shortcuts('Phone and messages', Icons.chat_outlined),
+  sos('Emergency SOS', Icons.sos),
+  church('Church mode', Icons.notifications_off_outlined),
+  permissions('Setup and permissions', Icons.checklist),
+  updates('About and updates', Icons.info_outline),
+  device('Device management', Icons.admin_panel_settings_outlined);
+
+  const _Page(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
 class _AdminSettings extends StatefulWidget {
-  const _AdminSettings();
+  final _Page? page;
+  const _AdminSettings({this.page});
 
   @override
   State<_AdminSettings> createState() => _AdminSettingsState();
@@ -232,7 +253,11 @@ class _AdminSettingsState extends State<_AdminSettings> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.page == null) {
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   @override
@@ -243,34 +268,30 @@ class _AdminSettingsState extends State<_AdminSettings> {
 
   Future<void> _load() async {
     try {
-      final contacts = await _contactsService.getPinnedContacts();
-      // Prune any stored IDs that no longer resolve to a contact
-      final storedIds = await _storage.getPinnedContactIds();
-      final validIds = contacts.map((c) => c.id).toList();
-      if (storedIds.length != validIds.length) {
-        await _storage.setPinnedContactIds(validIds);
+      switch (widget.page) {
+        case _Page.contacts:
+          _contacts = await _contactsService.getPinnedContacts();
+        case _Page.apps:
+          _apps = await _appService.getPinnedApps();
+        case _Page.sos:
+          final number = await _storage.getSosNumber();
+          if (mounted) _sosController.text = number ?? '';
+        case _Page.shortcuts:
+          _smsIntent = QuickActionIntent.tryParse(
+            await _storage.getSmsIntent(),
+          );
+          _phoneIntent = QuickActionIntent.tryParse(
+            await _storage.getPhoneIntent(),
+          );
+        case _Page.device:
+          _isDeviceOwner =
+              await _channel.invokeMethod<bool>('isDeviceOwner') ?? false;
+        case _Page.updates:
+          _appVersion = (await PackageInfo.fromPlatform()).version;
+        default:
+          break;
       }
-      final apps = await _appService.getPinnedApps();
-      final sos = await _storage.getSosNumber();
-      final bgPath = await _storage.getBackgroundImagePath();
-      final smsApp = QuickActionIntent.tryParse(await _storage.getSmsIntent());
-      final phoneApp = QuickActionIntent.tryParse(await _storage.getPhoneIntent());
-      final isDeviceOwner =
-          await _channel.invokeMethod<bool>('isDeviceOwner') ?? false;
-      final packageInfo = await PackageInfo.fromPlatform();
-      if (mounted) {
-        setState(() {
-          _contacts = contacts;
-          _apps = apps;
-          _sosController.text = sos ?? '';
-          _bgImagePath = bgPath;
-          _smsIntent = smsApp;
-          _phoneIntent = phoneApp;
-          _isDeviceOwner = isDeviceOwner;
-          _appVersion = packageInfo.version;
-          _loading = false;
-        });
-      }
+      if (mounted) setState(() => _loading = false);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -282,10 +303,10 @@ class _AdminSettingsState extends State<_AdminSettings> {
   }
 
   Future<void> _toggleStatusBar(bool disabled) async {
-    final success = await _channel.invokeMethod<bool>(
-          'setStatusBarDisabled',
-          {'disabled': disabled},
-        ) ??
+    final success =
+        await _channel.invokeMethod<bool>('setStatusBarDisabled', {
+          'disabled': disabled,
+        }) ??
         false;
     if (success && mounted) {
       setState(() => _statusBarDisabled = disabled);
@@ -297,10 +318,8 @@ class _AdminSettingsState extends State<_AdminSettings> {
     final result = await Navigator.push<List<String>>(
       context,
       MaterialPageRoute(
-        builder: (_) => ContactPickerPage(
-          selectedIds: currentIds,
-          maxCount: _kMaxContacts,
-        ),
+        builder: (_) =>
+            ContactPickerPage(selectedIds: currentIds, maxCount: _kMaxContacts),
       ),
     );
     if (result != null) {
@@ -322,9 +341,7 @@ class _AdminSettingsState extends State<_AdminSettings> {
     final result = await Navigator.push<List<String>>(
       context,
       MaterialPageRoute(
-        builder: (_) => AppPickerPage(
-          selectedPackages: currentPkgs,
-        ),
+        builder: (_) => AppPickerPage(selectedPackages: currentPkgs),
       ),
     );
     if (result != null) {
@@ -335,8 +352,10 @@ class _AdminSettingsState extends State<_AdminSettings> {
   }
 
   Future<void> _removeApp(String packageName) async {
-    final pkgs =
-        _apps.map((a) => a.packageName).where((p) => p != packageName).toList();
+    final pkgs = _apps
+        .map((a) => a.packageName)
+        .where((p) => p != packageName)
+        .toList();
     await _storage.setPinnedAppPackages(pkgs);
     setState(() => _apps.removeWhere((a) => a.packageName == packageName));
   }
@@ -452,7 +471,10 @@ class _AdminSettingsState extends State<_AdminSettings> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF111111),
-        title: const Text('Remove Device Owner?', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'Remove Device Owner?',
+          style: TextStyle(color: Colors.white),
+        ),
         content: const Text(
           'This will remove the app\'s administrative control over the device. '
           'You may need to manually re-enable it via ADB if you want it back.',
@@ -461,11 +483,17 @@ class _AdminSettingsState extends State<_AdminSettings> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFFFFFF00))),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: Color(0xFF9DCCFF)),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Remove', style: TextStyle(color: Color(0xFFFF4444))),
+            child: const Text(
+              'Remove',
+              style: TextStyle(color: Color(0xFFFF4444)),
+            ),
           ),
         ],
       ),
@@ -474,7 +502,8 @@ class _AdminSettingsState extends State<_AdminSettings> {
     if (confirmed != true) return;
 
     try {
-      final success = await _channel.invokeMethod<bool>('clearDeviceOwner') ?? false;
+      final success =
+          await _channel.invokeMethod<bool>('clearDeviceOwner') ?? false;
       if (success && mounted) {
         setState(() => _isDeviceOwner = false);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -499,9 +528,7 @@ class _AdminSettingsState extends State<_AdminSettings> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFFFFFF00)),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
 
     if (_loadError != null) {
@@ -517,32 +544,74 @@ class _AdminSettingsState extends State<_AdminSettings> {
       );
     }
 
+    final page = widget.page;
+    if (page == null) {
+      return ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          for (final group in const {
+            'Home screen': [_Page.contacts, _Page.apps, _Page.appearance],
+            'Communication and safety': [
+              _Page.shortcuts,
+              _Page.sos,
+              _Page.church,
+            ],
+            'System': [_Page.permissions, _Page.updates, _Page.device],
+          }.entries) ...[
+            const SizedBox(height: 24),
+            _SectionHeader(group.key),
+            for (final item in group.value)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 4,
+                ),
+                leading: Icon(item.icon),
+                title: Text(
+                  item.label,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: Text(item.label)),
+                      body: _AdminSettings(page: item),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      );
+    }
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [
-        _buildContactsSection(),
-        const SizedBox(height: 24),
-        _buildAppsSection(),
-        const SizedBox(height: 24),
-        _buildAppShortcutsSection(),
-        const SizedBox(height: 24),
-        _buildSosSection(),
-        const SizedBox(height: 24),
-        _buildBackgroundSection(),
-        const SizedBox(height: 24),
-        _buildUiScaleSection(),
-        const SizedBox(height: 24),
-        const ChurchModeSettings(),
-        const SizedBox(height: 24),
-        _buildKioskSection(),
-        const SizedBox(height: 24),
-        _buildExitSection(),
-        const SizedBox(height: 24),
-        _buildAboutSection(),
-        const SizedBox(height: 24),
-        _buildChecklist(),
-        const SizedBox(height: 40),
-      ],
+      children: switch (page) {
+        _Page.contacts => [_buildContactsSection()],
+        _Page.apps => [_buildAppsSection()],
+        _Page.shortcuts => [_buildAppShortcutsSection()],
+        _Page.sos => [
+          const Text(
+            'Hold SOS for two seconds to call this number and send a text with your location when available.',
+          ),
+          const SizedBox(height: 24),
+          _buildSosSection(),
+        ],
+        _Page.appearance => [
+          _buildUiScaleSection(),
+          const SizedBox(height: 24),
+          _buildBackgroundSection(),
+        ],
+        _Page.church => [const ChurchModeSettings()],
+        _Page.device => [
+          _buildKioskSection(),
+          const SizedBox(height: 24),
+          _buildExitSection(),
+        ],
+        _Page.updates => [_buildAboutSection()],
+        _Page.permissions => [_buildChecklist()],
+      },
     );
   }
 
@@ -561,7 +630,8 @@ class _AdminSettingsState extends State<_AdminSettings> {
         const SizedBox(height: 10),
         _contacts.isEmpty
             ? _emptyCard(
-                'No contacts yet. Tap Edit to add up to $_kMaxContacts.')
+                'No contacts yet. Tap Edit to add up to $_kMaxContacts.',
+              )
             : _card(
                 Padding(
                   padding: const EdgeInsets.all(12),
@@ -569,10 +639,12 @@ class _AdminSettingsState extends State<_AdminSettings> {
                     spacing: 12,
                     runSpacing: 12,
                     children: _contacts
-                        .map((c) => _ContactChip(
-                              contact: c,
-                              onRemove: () => _removeContact(c.id),
-                            ))
+                        .map(
+                          (c) => _ContactChip(
+                            contact: c,
+                            onRemove: () => _removeContact(c.id),
+                          ),
+                        )
                         .toList(),
                   ),
                 ),
@@ -587,12 +659,7 @@ class _AdminSettingsState extends State<_AdminSettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionRow(
-          'Pinned Apps',
-          '${_apps.length} apps',
-          'Edit',
-          _pickApps,
-        ),
+        _sectionRow('Pinned Apps', '${_apps.length} apps', 'Edit', _pickApps),
         const SizedBox(height: 10),
         _apps.isEmpty
             ? _emptyCard('No apps yet. Tap Edit to add some.')
@@ -603,10 +670,12 @@ class _AdminSettingsState extends State<_AdminSettings> {
                     spacing: 12,
                     runSpacing: 12,
                     children: _apps
-                        .map((a) => _AppChip(
-                              app: a,
-                              onRemove: () => _removeApp(a.packageName),
-                            ))
+                        .map(
+                          (a) => _AppChip(
+                            app: a,
+                            onRemove: () => _removeApp(a.packageName),
+                          ),
+                        )
                         .toList(),
                   ),
                 ),
@@ -626,11 +695,19 @@ class _AdminSettingsState extends State<_AdminSettings> {
           Column(
             children: [
               ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                leading: const Icon(Icons.call, color: Color(0xFFFFFF00), size: 32),
-                title: const Text('Phone / Recents',
-                    style: TextStyle(color: Colors.white, fontSize: 18)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                leading: const Icon(
+                  Icons.call,
+                  color: Color(0xFF9DCCFF),
+                  size: 32,
+                ),
+                title: const Text(
+                  'Phone / Recents',
+                  style: TextStyle(color: Colors.white, fontSize: 18),
+                ),
                 subtitle: Text(
                   _phoneIntent?.description ?? 'Not configured — tap to set',
                   style: TextStyle(
@@ -644,11 +721,19 @@ class _AdminSettingsState extends State<_AdminSettings> {
               ),
               const Divider(color: Colors.white12, height: 1),
               ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                leading: const Icon(Icons.message, color: Color(0xFFFFFF00), size: 32),
-                title: const Text('Messages / Inbox',
-                    style: TextStyle(color: Colors.white, fontSize: 18)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                leading: const Icon(
+                  Icons.message,
+                  color: Color(0xFF9DCCFF),
+                  size: 32,
+                ),
+                title: const Text(
+                  'Messages / Inbox',
+                  style: TextStyle(color: Colors.white, fontSize: 18),
+                ),
                 subtitle: Text(
                   _smsIntent?.description ?? 'Not configured — tap to set',
                   style: TextStyle(
@@ -687,17 +772,20 @@ class _AdminSettingsState extends State<_AdminSettings> {
                     style: const TextStyle(color: Colors.white, fontSize: 22),
                     decoration: const InputDecoration(
                       labelText: 'Phone number',
-                      labelStyle:
-                          TextStyle(color: Colors.white38, fontSize: 18),
+                      labelStyle: TextStyle(
+                        color: Colors.white38,
+                        fontSize: 18,
+                      ),
                       hintText: '+44 7700 900000',
-                      hintStyle:
-                          TextStyle(color: Colors.white24, fontSize: 20),
+                      hintStyle: TextStyle(color: Colors.white24, fontSize: 20),
                       enabledBorder: UnderlineInputBorder(
                         borderSide: BorderSide(color: Colors.white38),
                       ),
                       focusedBorder: UnderlineInputBorder(
-                        borderSide:
-                            BorderSide(color: Color(0xFFFFFF00), width: 2),
+                        borderSide: BorderSide(
+                          color: Color(0xFF9DCCFF),
+                          width: 2,
+                        ),
                       ),
                     ),
                   ),
@@ -707,10 +795,7 @@ class _AdminSettingsState extends State<_AdminSettings> {
                     ? const SizedBox(
                         width: 24,
                         height: 24,
-                        child: CircularProgressIndicator(
-                          color: Color(0xFFFFFF00),
-                          strokeWidth: 2,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : _actionButton('Save', _saveSosNumber),
               ],
@@ -739,13 +824,21 @@ class _AdminSettingsState extends State<_AdminSettings> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: hasImage
-                      ? Image.file(bgFile, width: 80, height: 60, fit: BoxFit.cover)
+                      ? Image.file(
+                          bgFile,
+                          width: 80,
+                          height: 60,
+                          fit: BoxFit.cover,
+                        )
                       : Container(
                           width: 80,
                           height: 60,
                           color: const Color(0xFF1A1A1A),
-                          child: const Icon(Icons.image_outlined,
-                              color: Colors.white38, size: 32),
+                          child: const Icon(
+                            Icons.image_outlined,
+                            color: Colors.white38,
+                            size: 32,
+                          ),
                         ),
                 ),
                 const SizedBox(width: 16),
@@ -796,7 +889,9 @@ class _AdminSettingsState extends State<_AdminSettings> {
                 final selected = i == _uiScaleIndex;
                 return Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(right: i < kUiScales.length - 1 ? 8 : 0),
+                    padding: EdgeInsets.only(
+                      right: i < kUiScales.length - 1 ? 8 : 0,
+                    ),
                     child: GestureDetector(
                       onTap: () => _setUiScale(i),
                       child: AnimatedContainer(
@@ -804,12 +899,12 @@ class _AdminSettingsState extends State<_AdminSettings> {
                         height: 52,
                         decoration: BoxDecoration(
                           color: selected
-                              ? const Color(0xFFFFFF00)
+                              ? const Color(0xFF9DCCFF)
                               : const Color(0xFF1A1A1A),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: selected
-                                ? const Color(0xFFFFFF00)
+                                ? const Color(0xFF9DCCFF)
                                 : Colors.white24,
                           ),
                         ),
@@ -846,12 +941,14 @@ class _AdminSettingsState extends State<_AdminSettings> {
           Column(
             children: [
               ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 leading: Icon(
                   _isDeviceOwner ? Icons.lock : Icons.lock_open,
                   color: _isDeviceOwner
-                      ? const Color(0xFFFFFF00)
+                      ? const Color(0xFF9DCCFF)
                       : Colors.white38,
                   size: 32,
                 ),
@@ -875,14 +972,19 @@ class _AdminSettingsState extends State<_AdminSettings> {
               if (_isDeviceOwner) ...[
                 const Divider(color: Colors.white12, height: 1),
                 SwitchListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  title: const Text('Lock status bar',
-                      style: TextStyle(color: Colors.white, fontSize: 18)),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  title: const Text(
+                    'Lock status bar',
+                    style: TextStyle(color: Colors.white, fontSize: 18),
+                  ),
                   subtitle: const Text(
-                      'Disables pull-down notification shade',
-                      style: TextStyle(color: Colors.white38, fontSize: 13)),
-                  activeColor: const Color(0xFFFFFF00),
+                    'Disables pull-down notification shade',
+                    style: TextStyle(color: Colors.white38, fontSize: 13),
+                  ),
+                  activeThumbColor: const Color(0xFF9DCCFF),
                   value: _statusBarDisabled,
                   onChanged: _toggleStatusBar,
                 ),
@@ -905,14 +1007,23 @@ class _AdminSettingsState extends State<_AdminSettings> {
           Column(
             children: [
               ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                leading: const Icon(Icons.launch,
-                    color: Color(0xFFFFFF00), size: 32),
-                title: const Text('Switch home screen app',
-                    style: TextStyle(color: Colors.white, fontSize: 18)),
-                subtitle: const Text('Opens Android launcher chooser',
-                    style: TextStyle(color: Colors.white38, fontSize: 14)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                leading: const Icon(
+                  Icons.launch,
+                  color: Color(0xFF9DCCFF),
+                  size: 32,
+                ),
+                title: const Text(
+                  'Switch home screen app',
+                  style: TextStyle(color: Colors.white, fontSize: 18),
+                ),
+                subtitle: const Text(
+                  'Opens Android launcher chooser',
+                  style: TextStyle(color: Colors.white38, fontSize: 14),
+                ),
                 trailing: _actionButton('Exit', _exitLauncher),
               ),
             ],
@@ -926,35 +1037,39 @@ class _AdminSettingsState extends State<_AdminSettings> {
 
   /// Section header row with a count badge and an action button.
   Widget _sectionRow(
-      String title, String count, String btnLabel, VoidCallback onTap) {
+    String title,
+    String count,
+    String btnLabel,
+    VoidCallback onTap,
+  ) {
     return Row(
       children: [
         Expanded(
-          child: Row(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                title.toUpperCase(),
+                title,
                 style: const TextStyle(
-                  color: Color(0xFFFFFF00),
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2,
+                  color: Color(0xFFF2F5FA),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF333300),
+                  color: const Color(0xFF21374D),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   count,
                   style: const TextStyle(
-                      color: Color(0xFFFFFF00),
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold),
+                    color: Color(0xFF9DCCFF),
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -970,7 +1085,6 @@ class _AdminSettingsState extends State<_AdminSettings> {
       decoration: BoxDecoration(
         color: const Color(0xFF111111),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
       ),
       child: child,
     );
@@ -993,15 +1107,12 @@ class _AdminSettingsState extends State<_AdminSettings> {
     return ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFFFFFF00),
+        backgroundColor: const Color(0xFF9DCCFF),
         foregroundColor: Colors.black,
-        textStyle:
-            const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         minimumSize: const Size(64, 44),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       child: Text(label),
     );
@@ -1033,8 +1144,11 @@ class _AdminSettingsState extends State<_AdminSettings> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
-                const Icon(Icons.info_outline,
-                    color: Color(0xFFFFFF00), size: 32),
+                const Icon(
+                  Icons.info_outline,
+                  color: Color(0xFF9DCCFF),
+                  size: 32,
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -1053,7 +1167,9 @@ class _AdminSettingsState extends State<_AdminSettings> {
                         Text(
                           _updateStatus!,
                           style: const TextStyle(
-                              color: Colors.white54, fontSize: 13),
+                            color: Colors.white54,
+                            fontSize: 13,
+                          ),
                         ),
                       ],
                     ],
@@ -1063,10 +1179,7 @@ class _AdminSettingsState extends State<_AdminSettings> {
                     ? const SizedBox(
                         width: 24,
                         height: 24,
-                        child: CircularProgressIndicator(
-                          color: Color(0xFFFFFF00),
-                          strokeWidth: 2,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : _actionButton('Check for update', _checkForUpdates),
               ],
@@ -1080,21 +1193,46 @@ class _AdminSettingsState extends State<_AdminSettings> {
   Widget _buildChecklist() {
     const items = [
       ('Set as default launcher', 'Settings › Apps › Default apps › Home app'),
-      ('Disable Edge panels', 'Settings › Display › Edge panels › Off'),
-      ('Grant notification access',
-          'Settings › Notifications › Device notification management'),
-      ('Disable Bixby key', 'Settings › Advanced features › Side key › Off'),
+      (
+        'Calls and text messages',
+        'Allow Phone, Call logs, SMS and Contacts in Android app permissions.',
+      ),
       ('Screen timeout', 'Settings › Display › Screen timeout › 10 min'),
       ('Font & display size', 'Settings › Accessibility › Font size and style'),
       ('Auto-rotate off', 'Settings › Display › Auto rotate › Off'),
-      ('Set Device Owner (kiosk)',
-          'adb shell dpm set-device-owner com.example.granny_launcher/.DeviceAdminReceiver'),
+      (
+        'Set Device Owner (kiosk)',
+        'adb shell dpm set-device-owner com.example.granny_launcher/.DeviceAdminReceiver',
+      ),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionHeader('Setup Checklist'),
+        const _SectionHeader('Messages and notifications'),
+        const Text(
+          'Allow Granny Launcher to read notifications. Recent message previews stay on this phone for up to 30 days. Tap Done to remove a preview.',
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () async {
+            try {
+              await NotifService.settings();
+            } on PlatformException {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Could not open notification access.'),
+                  ),
+                );
+              }
+            }
+          },
+          icon: const Icon(Icons.notifications_outlined),
+          label: const Text('Notification access'),
+        ),
+        const SizedBox(height: 24),
+        const _SectionHeader('Setup checklist'),
         Container(
           decoration: BoxDecoration(
             color: const Color(0xFF111111),
@@ -1108,14 +1246,20 @@ class _AdminSettingsState extends State<_AdminSettings> {
                 decoration: i < items.length - 1
                     ? const BoxDecoration(
                         border: Border(
-                            bottom: BorderSide(color: Colors.white12)),
+                          bottom: BorderSide(color: Colors.white12),
+                        ),
                       )
                     : null,
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 2),
-                  leading: const Icon(Icons.check_circle_outline,
-                      color: Color(0xFFFFFF00), size: 26),
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  leading: const Icon(
+                    Icons.check_circle_outline,
+                    color: Color(0xFF9DCCFF),
+                    size: 26,
+                  ),
                   title: Text(
                     item.$1,
                     style: const TextStyle(
@@ -1126,8 +1270,7 @@ class _AdminSettingsState extends State<_AdminSettings> {
                   ),
                   subtitle: Text(
                     item.$2,
-                    style: const TextStyle(
-                        color: Colors.white54, fontSize: 13),
+                    style: const TextStyle(color: Colors.white54, fontSize: 13),
                   ),
                 ),
               );
@@ -1148,12 +1291,11 @@ class _SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
-        title.toUpperCase(),
+        title,
         style: const TextStyle(
-          color: Color(0xFFFFFF00),
+          color: Color(0xFF9DCCFF),
           fontSize: 17,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 2,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
@@ -1180,7 +1322,7 @@ class _ContactChip extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 34,
-                backgroundColor: const Color(0xFF2A2A00),
+                backgroundColor: const Color(0xFF21374D),
                 backgroundImage: contact.photo != null
                     ? MemoryImage(contact.photo!)
                     : null,
@@ -1190,7 +1332,7 @@ class _ContactChip extends StatelessWidget {
                             ? contact.name[0].toUpperCase()
                             : '?',
                         style: const TextStyle(
-                          color: Color(0xFFFFFF00),
+                          color: Color(0xFF9DCCFF),
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
                         ),
@@ -1209,8 +1351,11 @@ class _ContactChip extends StatelessWidget {
                       color: Color(0xFFCC0000),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.close,
-                        color: Colors.white, size: 16),
+                    child: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 16,
+                    ),
                   ),
                 ),
               ),
@@ -1255,8 +1400,12 @@ class _AppChip extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: app.icon != null
-                    ? Image.memory(app.icon!,
-                        width: 64, height: 64, fit: BoxFit.cover)
+                    ? Image.memory(
+                        app.icon!,
+                        width: 64,
+                        height: 64,
+                        fit: BoxFit.cover,
+                      )
                     : Container(
                         width: 64,
                         height: 64,
@@ -1264,8 +1413,11 @@ class _AppChip extends StatelessWidget {
                           color: const Color(0xFF1A1A1A),
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Icon(Icons.apps,
-                            color: Color(0xFFFFFF00), size: 36),
+                        child: const Icon(
+                          Icons.apps,
+                          color: Color(0xFF9DCCFF),
+                          size: 36,
+                        ),
                       ),
               ),
               Positioned(
@@ -1280,8 +1432,11 @@ class _AppChip extends StatelessWidget {
                       color: Color(0xFFCC0000),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.close,
-                        color: Colors.white, size: 16),
+                    child: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 16,
+                    ),
                   ),
                 ),
               ),
@@ -1366,29 +1521,37 @@ class _IntentPickerSheetState extends State<_IntentPickerSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
               child: Text(
-                widget.title.toUpperCase(),
+                widget.title,
                 style: const TextStyle(
-                  color: Color(0xFFFFFF00),
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2,
+                  color: Color(0xFF9DCCFF),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
             const Divider(color: Colors.white12, height: 1),
-            ...widget.presets.map((p) => ListTile(
-                  onTap: () => Navigator.pop(context, p.intent),
-                  leading: const Icon(Icons.flash_on,
-                      color: Color(0xFFFFFF00), size: 28),
-                  title: Text(p.label,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600)),
-                  subtitle: Text(p.subtitle,
-                      style: const TextStyle(
-                          color: Colors.white38, fontSize: 13)),
-                )),
+            ...widget.presets.map(
+              (p) => ListTile(
+                onTap: () => Navigator.pop(context, p.intent),
+                leading: const Icon(
+                  Icons.flash_on,
+                  color: Color(0xFF9DCCFF),
+                  size: 28,
+                ),
+                title: Text(
+                  p.label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  p.subtitle,
+                  style: const TextStyle(color: Colors.white38, fontSize: 13),
+                ),
+              ),
+            ),
             const Divider(color: Colors.white12, height: 1),
             ListTile(
               onTap: _loadingApps ? null : _pickApp,
@@ -1396,17 +1559,21 @@ class _IntentPickerSheetState extends State<_IntentPickerSheet> {
                   ? const SizedBox(
                       width: 28,
                       height: 28,
-                      child: CircularProgressIndicator(
-                          color: Color(0xFFFFFF00), strokeWidth: 2),
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.apps, color: Color(0xFFFFFF00), size: 28),
-              title: const Text('Choose app…',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600)),
-              subtitle: const Text('Launch any installed app directly',
-                  style: TextStyle(color: Colors.white38, fontSize: 13)),
+                  : const Icon(Icons.apps, color: Color(0xFF9DCCFF), size: 28),
+              title: const Text(
+                'Choose app…',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: const Text(
+                'Launch any installed app directly',
+                style: TextStyle(color: Colors.white38, fontSize: 13),
+              ),
             ),
           ],
         ),

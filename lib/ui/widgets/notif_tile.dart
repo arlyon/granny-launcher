@@ -1,124 +1,191 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:notification_listener_service/notification_event.dart';
+import 'package:flutter_contacts/flutter_contacts.dart';
+import '../../services/notif_service.dart';
 
-class NotifTile extends StatelessWidget {
-  final ServiceNotificationEvent notification;
-  final VoidCallback onDelete;
-  final VoidCallback onTap;
-
-  const NotifTile({
-    super.key,
-    required this.notification,
-    required this.onDelete,
-    required this.onTap,
-  });
+class NotifTile extends StatefulWidget {
+  final List<InboxEntry> entries;
+  final NotifService service;
+  const NotifTile({super.key, required this.entries, required this.service});
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1A),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFFFFF00), width: 1),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildIcon(),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      notification.title ?? notification.packageName ?? 'Notification',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (notification.content != null &&
-                        notification.content!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        notification.content!,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 18,
-                        ),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                    if (notification.packageName != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        notification.packageName!,
-                        style: const TextStyle(
-                          color: Colors.white38,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+  State<NotifTile> createState() => _NotifTileState();
+}
+
+class _NotifTileState extends State<NotifTile> {
+  bool _busy = false;
+  late final _photo = _loadPhoto();
+
+  Future<Uint8List?> _loadPhoto() async {
+    final id = widget.entries.first.contact;
+    if (id == null) return null;
+    final contact = await FlutterContacts.get(
+      id,
+      properties: ContactProperties.all,
+    );
+    return contact?.photo?.thumbnail;
+  }
+
+  Future<void> _act(InboxEntry entry, String action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      String? text;
+      if (action == 'reply') {
+        String draft = '';
+        text = await showDialog<String>(
+          context: context,
+          builder: (context) => AlertDialog(
+            scrollable: true,
+            title: Text('Reply to ${entry.title} · ${entry.app}'),
+            content: TextField(
+              autofocus: true,
+              minLines: 1,
+              maxLines: 4,
+              onChanged: (value) => draft = value.trim(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
               ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: onDelete,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF333300),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFFFF00), width: 2),
-                  ),
-                  child: const Text(
-                    'DISMISS',
-                    style: TextStyle(
-                      color: Color(0xFFFFFF00),
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
+              FilledButton(
+                onPressed: () {
+                  if (draft.isNotEmpty) Navigator.pop(context, draft);
+                },
+                child: const Text('Send'),
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
+        if (text == null || !mounted) return;
+      }
+      final ok = await widget.service.act(entry, action, text);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Action unavailable. Open the original app to continue.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  Widget _buildIcon() {
-    final iconBytes = notification.largeIcon ?? notification.appIcon;
-    if (iconBytes != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.memory(
-          iconBytes,
-          width: 52,
-          height: 52,
-          fit: BoxFit.cover,
+  String _stamp(InboxEntry item) {
+    final date = DateTime.fromMillisecondsSinceEpoch(item.time);
+    final local = MaterialLocalizations.of(context);
+    final time = local.formatTimeOfDay(TimeOfDay.fromDateTime(date));
+    return DateUtils.isSameDay(date, DateTime.now())
+        ? time
+        : '${local.formatShortDate(date)} · $time';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final first = widget.entries.first;
+    final alert = first.kind == EntryKind.alert;
+    final name = first.name ?? (first.title.isEmpty ? first.app : first.title);
+    return InkWell(
+      onTap: alert ? () => _act(first, 'open') : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (alert)
+              const Icon(Icons.notifications_none)
+            else
+              FutureBuilder<Uint8List?>(
+                future: _photo,
+                builder: (_, snap) => CircleAvatar(
+                  radius: 22,
+                  backgroundColor: const Color(0xFF21374D),
+                  backgroundImage: snap.hasData
+                      ? MemoryImage(snap.data!)
+                      : null,
+                  child: snap.hasData
+                      ? null
+                      : Text(name.characters.firstOrNull?.toUpperCase() ?? '?'),
+                ),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  for (final item in widget.entries) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '${item.app} · ${_stamp(item)}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: Color(0xFFBDCAD8),
+                      ),
+                    ),
+                    if (item.body.isNotEmpty)
+                      Text(
+                        item.body,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (!alert)
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          if (item.dialable || item.package != null)
+                            TextButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _act(
+                                      item,
+                                      item.canReply ? 'reply' : 'open',
+                                    ),
+                              child: Text(switch (item.kind) {
+                                EntryKind.call => 'Call back',
+                                EntryKind.sms => 'Reply',
+                                _ =>
+                                  item.canReply
+                                      ? 'Reply'
+                                      : item.live
+                                      ? 'Open'
+                                      : 'Open app',
+                              }),
+                            ),
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _act(item, 'handled'),
+                            child: const Text(
+                              'Done',
+                              style: TextStyle(color: Colors.white70),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            if (alert && first.canDismiss)
+              IconButton(
+                tooltip: 'Dismiss',
+                onPressed: _busy ? null : () => _act(first, 'dismiss'),
+                icon: const Icon(Icons.close),
+              ),
+          ],
         ),
-      );
-    }
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        color: const Color(0xFF333333),
-        borderRadius: BorderRadius.circular(8),
       ),
-      child: const Icon(Icons.notifications, color: Colors.white54, size: 30),
     );
   }
 }

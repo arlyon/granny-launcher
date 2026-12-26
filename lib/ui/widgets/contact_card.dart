@@ -9,27 +9,23 @@ class ContactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1A),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFF333300), width: 2),
-        ),
-        padding: const EdgeInsets.all(6),
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             _buildAvatar(),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Text(
               contact.name,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                fontWeight: FontWeight.w500,
               ),
               textAlign: TextAlign.center,
               maxLines: 2,
@@ -44,18 +40,20 @@ class ContactCard extends StatelessWidget {
   Widget _buildAvatar() {
     if (contact.photo != null) {
       return CircleAvatar(
-        radius: 28,
+        radius: 34,
         backgroundImage: MemoryImage(contact.photo!),
       );
     }
     return CircleAvatar(
-      radius: 30,
-      backgroundColor: const Color(0xFF333300),
+      radius: 34,
+      backgroundColor: const Color(0xFF21374D),
       child: Text(
-        contact.name.isNotEmpty ? contact.name[0].toUpperCase() : '?',
+        contact.name.isNotEmpty
+            ? contact.name.characters.first.toUpperCase()
+            : '?',
         style: const TextStyle(
-          color: Color(0xFFFFFF00),
-          fontSize: 22,
+          color: Color(0xFFBADBFF),
+          fontSize: 28,
           fontWeight: FontWeight.bold,
         ),
       ),

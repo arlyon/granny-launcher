@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:torch_light/torch_light.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:installed_apps/installed_apps.dart';
 import '../models/app_contact.dart';
 import '../models/pinned_app.dart';
 import '../services/contacts_service.dart';
@@ -11,6 +10,31 @@ import '../services/storage_service.dart';
 import 'widgets/contact_card.dart';
 import 'widgets/app_icon_tile.dart';
 import 'widgets/sos_button.dart';
+
+class LauncherGrid extends StatelessWidget {
+  const LauncherGrid({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final columns =
+          width >= 320 &&
+              width >= 16 + MediaQuery.textScalerOf(context).scale(300)
+          ? 3
+          : 2;
+      return Wrap(
+        spacing: 8,
+        runSpacing: 12,
+        children: [
+          for (final tile in children)
+            SizedBox(width: (width - 8 * (columns - 1)) / columns, child: tile),
+        ],
+      );
+    },
+  );
+}
 
 class HomeTab extends StatefulWidget {
   final VoidCallback onAdminRequested;
@@ -71,12 +95,19 @@ class HomeTabState extends State<HomeTab> {
     _cachedSosNumber = sos;
 
     if (mounted) {
-      final same = !_loading &&
+      final same =
+          !_loading &&
           sos == _sosNumber &&
           contacts.length == _contacts.length &&
           apps.length == _apps.length &&
-          List.generate(contacts.length, (i) => contacts[i].phoneNumber == _contacts[i].phoneNumber).every((b) => b) &&
-          List.generate(apps.length, (i) => apps[i].packageName == _apps[i].packageName).every((b) => b);
+          List.generate(
+            contacts.length,
+            (i) => contacts[i].phoneNumber == _contacts[i].phoneNumber,
+          ).every((b) => b) &&
+          List.generate(
+            apps.length,
+            (i) => apps[i].packageName == _apps[i].packageName,
+          ).every((b) => b);
 
       if (!same) {
         setState(() {
@@ -104,7 +135,21 @@ class HomeTabState extends State<HomeTab> {
     });
   }
 
-Future<void> _toggleTorch() async {
+  Future<void> _showAssistant() async {
+    try {
+      if (await _systemChannel.invokeMethod<bool>('showAssistant') == true) {
+        return;
+      }
+    } on PlatformException {
+      // Android may block the assistant while the launcher is pinned.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('The voice assistant is unavailable.')),
+    );
+  }
+
+  Future<void> _toggleTorch() async {
     try {
       if (_torchOn) {
         await TorchLight.disableTorch();
@@ -118,9 +163,7 @@ Future<void> _toggleTorch() async {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFFFFFF00)),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
 
     return Column(
@@ -131,11 +174,11 @@ Future<void> _toggleTorch() async {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _sectionHeader('QUICK DIAL'),
+                _sectionHeader('Quick dial'),
                 const SizedBox(height: 8),
                 _buildContactGrid(),
                 const SizedBox(height: 20),
-                _sectionHeader('APPS'),
+                _sectionHeader('Apps'),
                 const SizedBox(height: 8),
                 _buildAppGrid(),
                 const SizedBox(height: 12),
@@ -143,7 +186,7 @@ Future<void> _toggleTorch() async {
             ),
           ),
         ),
-        _buildSosButton(),
+        _buildHomeActions(),
       ],
     );
   }
@@ -152,27 +195,19 @@ Future<void> _toggleTorch() async {
     return Text(
       title,
       style: const TextStyle(
-        color: Color(0xFFFFFF00),
-        fontSize: 22,
-        fontWeight: FontWeight.bold,
-        letterSpacing: 2,
+        color: Color(0xFFBDCAD8),
+        fontSize: 18,
+        fontWeight: FontWeight.w500,
       ),
     );
   }
 
   Widget _buildContactGrid() {
     if (_contacts.isEmpty) {
-      return _emptyState('No contacts set up yet.\nLong-press the top bar to configure.');
+      return _emptyState('No contacts yet.\nTap Home 10 times for settings.');
     }
 
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      crossAxisSpacing: 8,
-      mainAxisSpacing: 8,
-      childAspectRatio: 1.0,
+    return LauncherGrid(
       children: _contacts
           .map((c) => ContactCard(contact: c, onTap: () => _callContact(c)))
           .toList(),
@@ -181,29 +216,25 @@ Future<void> _toggleTorch() async {
 
   Widget _buildAppGrid() {
     if (_apps.isEmpty) {
-      return _emptyState('No apps set up yet.\nLong-press the top bar to configure.');
+      return _emptyState('No apps yet.\nTap Home 10 times for settings.');
     }
 
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 8,
-      mainAxisSpacing: 16,
-      childAspectRatio: 0.8,
+    return LauncherGrid(
       children: _apps
-          .map((a) => AppIconTile(
-                label: a.label,
-                icon: a.icon,
-                onTap: () => _launchApp(a),
-              ))
+          .map(
+            (a) => AppIconTile(
+              label: a.label,
+              icon: a.icon,
+              onTap: () => _launchApp(a),
+            ),
+          )
           .toList(),
     );
   }
 
   Widget _emptyState(String message) {
     return Container(
-      height: 100,
+      padding: const EdgeInsets.all(16),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: const Color(0xFF111111),
@@ -211,19 +242,34 @@ Future<void> _toggleTorch() async {
       ),
       child: Text(
         message,
-        style: const TextStyle(color: Colors.white38, fontSize: 18),
+        style: const TextStyle(color: Colors.white70, fontSize: 18),
         textAlign: TextAlign.center,
       ),
     );
   }
 
-  Widget _buildSosButton() {
+  Widget _buildHomeActions() {
     return Container(
       padding: const EdgeInsets.all(12),
-      color: Colors.black,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Row(
         children: [
           Expanded(child: SosButton(sosNumber: _sosNumber)),
+          const SizedBox(width: 12),
+          SizedBox.square(
+            dimension: 72,
+            child: IconButton.filled(
+              tooltip: 'Voice assistant',
+              iconSize: 36,
+              style: IconButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: _showAssistant,
+              icon: const Icon(Icons.mic_rounded),
+            ),
+          ),
           const SizedBox(width: 12),
           SizedBox(
             width: 72,
@@ -231,7 +277,9 @@ Future<void> _toggleTorch() async {
             child: ElevatedButton(
               onPressed: _toggleTorch,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _torchOn ? const Color(0xFFFFD700) : const Color(0xFF333333),
+                backgroundColor: _torchOn
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFF333333),
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),

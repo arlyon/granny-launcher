@@ -58,7 +58,7 @@ class _ChurchModeSettingsState extends State<ChurchModeSettings>
         onTap: _open,
         leading: const Icon(
           Icons.church_outlined,
-          color: Color(0xFFFFFF00),
+          color: Color(0xFF9DCCFF),
           size: 32,
         ),
         title: const Text('Church mode', style: TextStyle(fontSize: 18)),

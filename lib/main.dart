@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
-import 'services/notif_service.dart';
 import 'services/church_mode_service.dart';
 import 'services/update_service.dart';
 import 'ui/home_screen.dart';
@@ -37,7 +36,6 @@ const _kBackgroundImageKey = 'background_image_path';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  final notifPermissionGranted = await NotifService.isPermissionGranted();
 
   final prefs = await SharedPreferences.getInstance();
   uiScaleNotifier.value = prefs.getInt(_kUiScaleKey) ?? 2;
@@ -52,14 +50,12 @@ void main() async {
     existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
   );
 
-  runApp(GrannyLauncherApp(notifPermissionGranted: notifPermissionGranted));
+  runApp(const GrannyLauncherApp());
   unawaited(ChurchModeService.instance.initialize());
 }
 
 class GrannyLauncherApp extends StatelessWidget {
-  final bool notifPermissionGranted;
-
-  const GrannyLauncherApp({super.key, required this.notifPermissionGranted});
+  const GrannyLauncherApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -70,41 +66,26 @@ class GrannyLauncherApp extends StatelessWidget {
           title: 'Granny Launcher',
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
-            scaffoldBackgroundColor: Colors.black,
+            scaffoldBackgroundColor: const Color(0xFF080B10),
             colorScheme: const ColorScheme.dark(
-              primary: Color(0xFFFFFF00),
-              onPrimary: Colors.black,
-              surface: Color(0xFF111111),
-              onSurface: Colors.white,
+              primary: Color(0xFF9DCCFF),
+              onPrimary: Color(0xFF092440),
+              surface: Color(0xFF171D25),
+              onSurface: Color(0xFFF2F5FA),
             ),
             textTheme: const TextTheme(
-              bodyLarge: TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-              bodyMedium: TextStyle(color: Colors.white, fontSize: 20),
-              headlineLarge: TextStyle(
-                color: Color(0xFFFFFF00),
-                fontSize: 40,
-                fontWeight: FontWeight.bold,
-              ),
-              headlineMedium: TextStyle(
-                color: Color(0xFFFFFF00),
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-              ),
+              bodyLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+              bodyMedium: TextStyle(fontSize: 18),
             ),
-            iconTheme: const IconThemeData(color: Colors.white, size: 48),
             elevatedButtonTheme: ElevatedButtonThemeData(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFFFF00),
-                foregroundColor: Colors.black,
+                backgroundColor: const Color(0xFF9DCCFF),
+                foregroundColor: const Color(0xFF092440),
                 textStyle: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
                 ),
-                minimumSize: const Size(double.infinity, 70),
+                minimumSize: const Size(64, 52),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -114,12 +95,13 @@ class GrannyLauncherApp extends StatelessWidget {
           // Override textScaler so our setting fully replaces the system
           // font-size preference — prevents HiDPI blowup.
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(kUiScales[scaleIndex]),
-            ),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(kUiScales[scaleIndex])),
             child: child!,
           ),
-          home: HomeScreen(notifPermissionGranted: notifPermissionGranted),
+          home: const HomeScreen(),
+          themeMode: ThemeMode.dark,
         );
       },
     );

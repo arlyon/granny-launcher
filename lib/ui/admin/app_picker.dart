@@ -6,10 +6,7 @@ import '../../services/app_service.dart';
 class AppPickerPage extends StatefulWidget {
   final List<String> selectedPackages;
 
-  const AppPickerPage({
-    super.key,
-    required this.selectedPackages,
-  });
+  const AppPickerPage({super.key, required this.selectedPackages});
 
   @override
   State<AppPickerPage> createState() => _AppPickerPageState();
@@ -44,10 +41,12 @@ class _AppPickerPageState extends State<AppPickerPage> {
       _filtered = query.isEmpty
           ? _apps
           : _apps
-              .where((a) =>
-                  a.name.toLowerCase().contains(query) ||
-                  a.packageName.toLowerCase().contains(query))
-              .toList();
+                .where(
+                  (a) =>
+                      a.name.toLowerCase().contains(query) ||
+                      a.packageName.toLowerCase().contains(query),
+                )
+                .toList();
     });
   }
 
@@ -59,7 +58,8 @@ class _AppPickerPageState extends State<AppPickerPage> {
         _apps = all;
         _filtered = all;
         _iconFutures = {
-          for (final a in all) a.packageName: _service.getAppIcon(a.packageName),
+          for (final a in all)
+            a.packageName: _service.getAppIcon(a.packageName),
         };
         _loading = false;
       });
@@ -89,7 +89,7 @@ class _AppPickerPageState extends State<AppPickerPage> {
         title: Text(
           'Apps  ${_selected.length} selected',
           style: const TextStyle(
-            color: Color(0xFFFFFF00),
+            color: Color(0xFFF2F5FA),
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
@@ -98,9 +98,9 @@ class _AppPickerPageState extends State<AppPickerPage> {
           TextButton(
             onPressed: () => Navigator.pop(context, _selected.toList()),
             child: const Text(
-              'SAVE',
+              'Save',
               style: TextStyle(
-                color: Color(0xFFFFFF00),
+                color: Color(0xFF9DCCFF),
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
@@ -137,9 +137,7 @@ class _AppPickerPageState extends State<AppPickerPage> {
         ),
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFFFFFF00)),
-            )
+          ? const Center(child: CircularProgressIndicator())
           : ListView.builder(
               itemCount: _filtered.length,
               itemBuilder: (context, i) {
@@ -164,7 +162,7 @@ class _AppPickerPageState extends State<AppPickerPage> {
                       }
                       return const Icon(
                         Icons.apps,
-                        color: Color(0xFFFFFF00),
+                        color: Color(0xFF9DCCFF),
                         size: 52,
                       );
                     },
@@ -184,7 +182,7 @@ class _AppPickerPageState extends State<AppPickerPage> {
                   trailing: Icon(
                     isSelected ? Icons.check_circle : Icons.circle_outlined,
                     color: isSelected
-                        ? const Color(0xFFFFFF00)
+                        ? const Color(0xFF9DCCFF)
                         : Colors.white38,
                     size: 32,
                   ),

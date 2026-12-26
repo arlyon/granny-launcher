@@ -44,10 +44,14 @@ class _ContactPickerPageState extends State<ContactPickerPage> {
       _filtered = query.isEmpty
           ? _contacts
           : _contacts
-              .where((c) =>
-                  (c.displayName ?? '').toLowerCase().contains(query) ||
-                  c.phones.any((p) => p.number.toLowerCase().contains(query)))
-              .toList();
+                .where(
+                  (c) =>
+                      (c.displayName ?? '').toLowerCase().contains(query) ||
+                      c.phones.any(
+                        (p) => p.number.toLowerCase().contains(query),
+                      ),
+                )
+                .toList();
     });
   }
 
@@ -77,7 +81,7 @@ class _ContactPickerPageState extends State<ContactPickerPage> {
             'Maximum ${widget.maxCount} contacts allowed',
             style: const TextStyle(fontSize: 18),
           ),
-          backgroundColor: const Color(0xFF333300),
+          backgroundColor: const Color(0xFF21374D),
         ),
       );
     }
@@ -96,7 +100,7 @@ class _ContactPickerPageState extends State<ContactPickerPage> {
         title: Text(
           'Contacts  ${_selected.length}/${widget.maxCount}',
           style: const TextStyle(
-            color: Color(0xFFFFFF00),
+            color: Color(0xFFF2F5FA),
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
@@ -105,9 +109,9 @@ class _ContactPickerPageState extends State<ContactPickerPage> {
           TextButton(
             onPressed: () => Navigator.pop(context, _selected.toList()),
             child: const Text(
-              'SAVE',
+              'Save',
               style: TextStyle(
-                color: Color(0xFFFFFF00),
+                color: Color(0xFF9DCCFF),
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
@@ -144,74 +148,64 @@ class _ContactPickerPageState extends State<ContactPickerPage> {
         ),
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFFFFFF00)),
-            )
+          ? const Center(child: CircularProgressIndicator())
           : _contacts.isEmpty
-              ? const Center(
-                  child: Text(
-                    'No contacts found.\nGrant contacts permission in Settings.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white54, fontSize: 18),
-                  ),
-                )
-              : ListView.builder(
-                  itemCount: _filtered.length,
-                  itemBuilder: (context, i) {
-                    final contact = _filtered[i];
-                    final id = contact.id ?? '';
-                    final name = contact.displayName ?? '?';
-                    final phone = contact.phones.first.number;
-                    final photo = contact.photo?.thumbnail;
-                    final isSelected = _selected.contains(id);
+          ? const Center(
+              child: Text(
+                'No contacts found.\nGrant contacts permission in Settings.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white54, fontSize: 18),
+              ),
+            )
+          : ListView.builder(
+              itemCount: _filtered.length,
+              itemBuilder: (context, i) {
+                final contact = _filtered[i];
+                final id = contact.id ?? '';
+                final name = contact.displayName ?? '?';
+                final phone = contact.phones.first.number;
+                final photo = contact.photo?.thumbnail;
+                final isSelected = _selected.contains(id);
 
-                    return ListTile(
-                      onTap: () => _toggle(id),
-                      leading: CircleAvatar(
-                        radius: 26,
-                        backgroundColor: const Color(0xFF2A2A00),
-                        backgroundImage:
-                            photo != null ? MemoryImage(photo) : null,
-                        child: photo == null
-                            ? Text(
-                                name.isNotEmpty
-                                    ? name[0].toUpperCase()
-                                    : '?',
-                                style: const TextStyle(
-                                  color: Color(0xFFFFFF00),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 22,
-                                ),
-                              )
-                            : null,
-                      ),
-                      title: Text(
-                        name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      subtitle: Text(
-                        phone,
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 16,
-                        ),
-                      ),
-                      trailing: Icon(
-                        isSelected
-                            ? Icons.check_circle
-                            : Icons.circle_outlined,
-                        color: isSelected
-                            ? const Color(0xFFFFFF00)
-                            : Colors.white38,
-                        size: 32,
-                      ),
-                    );
-                  },
-                ),
+                return ListTile(
+                  onTap: () => _toggle(id),
+                  leading: CircleAvatar(
+                    radius: 26,
+                    backgroundColor: const Color(0xFF21374D),
+                    backgroundImage: photo != null ? MemoryImage(photo) : null,
+                    child: photo == null
+                        ? Text(
+                            name.isNotEmpty ? name[0].toUpperCase() : '?',
+                            style: const TextStyle(
+                              color: Color(0xFF9DCCFF),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 22,
+                            ),
+                          )
+                        : null,
+                  ),
+                  title: Text(
+                    name,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    phone,
+                    style: const TextStyle(color: Colors.white54, fontSize: 16),
+                  ),
+                  trailing: Icon(
+                    isSelected ? Icons.check_circle : Icons.circle_outlined,
+                    color: isSelected
+                        ? const Color(0xFF9DCCFF)
+                        : Colors.white38,
+                    size: 32,
+                  ),
+                );
+              },
+            ),
     );
   }
 }
