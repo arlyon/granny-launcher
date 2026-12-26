@@ -21,14 +21,20 @@ class InboxEntry {
       number = row['number'] as String? ?? '',
       body = row['body'] as String,
       live = row['live'] == true,
-      canReply = row['reply'] == true,
       canDismiss = row['dismiss'] == true;
 
   final EntryKind kind;
   final String thread, app, title, body, number;
   final String? name, contact, key, package;
   final int time;
-  final bool live, canReply, canDismiss;
+  final bool live, canDismiss;
+
+  bool get canOpen =>
+      kind == EntryKind.alert ||
+      kind == EntryKind.sms ||
+      live ||
+      package != null ||
+      dialable;
 
   bool get dialable => RegExp(r'^\+?[0-9]{3,15}$').hasMatch(number);
   String get person {
@@ -81,7 +87,9 @@ class NotifService extends ChangeNotifier {
   int _generation = 0;
   late final AppLifecycleListener _lifecycle;
 
-  NotifService() {
+  final Future<void> Function()? openSmsInbox;
+
+  NotifService({this.openSmsInbox}) {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'changed' && _visible) {
         _debounce ??= Timer(const Duration(milliseconds: 350), () {
@@ -118,38 +126,49 @@ class NotifService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> act(InboxEntry entry, String operation, [String? text]) async {
+  Future<bool> _open(InboxEntry entry) async {
+    try {
+      if (entry.kind == EntryKind.call || entry.kind == EntryKind.sms) {
+        if (entry.dialable &&
+            await launchUrl(
+              Uri(
+                scheme: entry.kind == EntryKind.call ? 'tel' : 'sms',
+                path: entry.number,
+              ),
+              mode: LaunchMode.externalApplication,
+            )) {
+          return true;
+        }
+      } else if (entry.live || entry.kind == EntryKind.alert) {
+        if (await _channel.invokeMethod<bool>('open', entry.target) == true) {
+          return true;
+        }
+      }
+    } on PlatformException {
+      // An app can withdraw its notification after the inbox was rendered.
+    }
+    if (entry.kind == EntryKind.sms && openSmsInbox != null) {
+      await openSmsInbox!();
+      return true;
+    }
+    if (entry.package == null || entry.kind == EntryKind.alert) return false;
+    return await _system.invokeMethod<bool>('launchApp', {
+          'package': entry.package,
+        }) ??
+        false;
+  }
+
+  Future<bool> act(InboxEntry entry, String operation) async {
     try {
       if (operation == 'handled') {
         await refresh(entry);
         return !failed;
       }
-      if (operation == 'open') {
-        if (entry.kind == EntryKind.call || entry.kind == EntryKind.sms) {
-          if (!entry.dialable) return false;
-          return await launchUrl(
-            Uri(
-              scheme: entry.kind == EntryKind.call ? 'tel' : 'sms',
-              path: entry.number,
-            ),
-            mode: LaunchMode.externalApplication,
-          );
-        }
-        if (entry.kind != EntryKind.alert && !entry.live) {
-          return await _system.invokeMethod<bool>('launchApp', {
-                'package': entry.package,
-              }) ??
-              false;
-        }
-      }
+      if (operation == 'open') return await _open(entry);
+      if (operation != 'dismiss') return false;
       final ok =
-          await _channel.invokeMethod<bool>(operation, {
-            ...entry.target,
-            'text': text,
-          }) ??
-          false;
-      if (ok && operation == 'reply') await refresh(entry);
-      if (!ok || operation == 'dismiss') await refresh();
+          await _channel.invokeMethod<bool>('dismiss', entry.target) ?? false;
+      await refresh();
       return ok;
     } on PlatformException {
       return false;

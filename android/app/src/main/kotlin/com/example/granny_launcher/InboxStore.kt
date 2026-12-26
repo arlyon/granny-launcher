@@ -204,6 +204,10 @@ internal object InboxStore {
                 .associateBy { it.key }
         val dialer = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
         val smsApp = Telephony.Sms.getDefaultSmsPackage(context)
+        for (row in rows) {
+            val source = if (row["kind"] == "call") dialer else smsApp
+            if (source != null) row["package"] = source
+        }
         if (listener != null) {
             for (thread in data.keys()) {
                 val saved = data.getJSONObject(thread)
@@ -222,7 +226,6 @@ internal object InboxStore {
                 }
                 active[saved.getString("key")]?.takeIf { it.postTime == saved.getLong("time") }?.let {
                     row["live"] = true
-                    row["reply"] = it.notification.replyAction() != null
                 }
                 rows.add(row)
             }

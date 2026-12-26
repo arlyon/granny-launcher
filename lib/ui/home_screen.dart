@@ -11,6 +11,7 @@ import '../models/quick_action_intent.dart';
 import '../services/communication_service.dart';
 import '../services/notif_service.dart';
 import '../services/storage_service.dart';
+import '../services/weather_service.dart';
 import '../main.dart' show backgroundImageNotifier;
 
 class HomeScreen extends StatefulWidget {
@@ -22,13 +23,16 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _homeTabKey = GlobalKey<HomeTabState>();
-  final _inbox = NotifService();
+  late final _inbox = NotifService(openSmsInbox: () => _shortcut(phone: false));
   final _battery = Battery();
   final _timers = <Timer>[];
   late final StreamSubscription<BatteryState> _batteryChanges;
   int _currentPage = 0;
-  int _missedCalls = 0;
-  int _unreadSms = 0;
+  final _weatherService = WeatherService();
+  late final AppLifecycleListener _lifecycle;
+  Weather? _weather;
+  bool _checkingWeather = false;
+  DateTime? _nextWeatherCheck;
   int? _batteryLevel;
   BatteryState _batteryState = BatteryState.unknown;
   DateTime _now = DateTime.now();
@@ -47,14 +51,26 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       Timer.periodic(const Duration(minutes: 1), (_) {
         _fetchBattery();
-        _refreshCounts();
+        _inbox.refresh();
+        _refreshWeather();
       }),
       Timer.periodic(const Duration(seconds: 2), (_) => _fetchCallState()),
     ]);
     _batteryChanges = _battery.onBatteryStateChanged.listen((s) {
       if (mounted) setState(() => _batteryState = s);
     });
-    CommunicationService.requestPermissions().then((_) => _refreshCounts());
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _nextWeatherCheck = null;
+        _refreshWeather();
+      },
+    );
+    CommunicationService.requestPermissions().then((_) {
+      if (!mounted) return;
+      _inbox.refresh();
+      _nextWeatherCheck = null;
+      _refreshWeather();
+    });
   }
 
   Future<void> _fetchCallState() async {
@@ -64,15 +80,29 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _refreshCounts() async {
-    if (!mounted) return;
-    _inbox.refresh();
-    final counts = await CommunicationService.getCounts();
-    if (!mounted) return;
-    setState(() {
-      _missedCalls = counts.missedCalls;
-      _unreadSms = counts.unreadSms;
-    });
+  Future<void> _refreshWeather() async {
+    final now = DateTime.now();
+    if (_checkingWeather ||
+        _currentPage != 0 ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        (_nextWeatherCheck?.isAfter(now) ?? false)) {
+      return;
+    }
+    _checkingWeather = true;
+    try {
+      final reading = await _weatherService.load();
+      if (!mounted) return;
+      final due = reading?.fetched.add(WeatherService.interval);
+      _nextWeatherCheck = due != null && due.isAfter(now)
+          ? due
+          : now.add(WeatherService.interval);
+      setState(() {
+        _now = DateTime.now();
+        _weather = reading;
+      });
+    } finally {
+      _checkingWeather = false;
+    }
   }
 
   Future<void> _fetchBattery() async {
@@ -120,6 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _inbox.refresh();
       return;
     }
+    _refreshWeather();
     final now = DateTime.now();
     if (_firstHomeTap == null ||
         now.difference(_firstHomeTap!) > const Duration(seconds: 5)) {
@@ -147,6 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final timer in _timers) {
       timer.cancel();
     }
+    _lifecycle.dispose();
     _batteryChanges.cancel();
     _inbox.dispose();
     super.dispose();
@@ -289,30 +321,63 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          Text(
-            local.formatMediumDate(_now),
-            style: const TextStyle(fontSize: 18, color: Colors.white70),
-          ),
-          if (_missedCalls + _unreadSms > 0)
-            Wrap(
-              spacing: 8,
-              children: [
-                if (_missedCalls > 0)
-                  TextButton.icon(
-                    onPressed: () => _shortcut(phone: true),
-                    icon: const Icon(Icons.phone_missed),
-                    label: Text('Missed: $_missedCalls'),
-                  ),
-                if (_unreadSms > 0)
-                  TextButton.icon(
-                    onPressed: () => _shortcut(phone: false),
-                    icon: const Icon(Icons.sms_outlined),
-                    label: Text('SMS: $_unreadSms'),
-                  ),
-              ],
-            ),
+          DateAndWeather(date: _now, weather: _weather),
         ],
       ),
+    );
+  }
+}
+
+class DateAndWeather extends StatelessWidget {
+  const DateAndWeather({super.key, required this.date, required this.weather});
+  final DateTime date;
+  final Weather? weather;
+
+  @override
+  Widget build(BuildContext context) {
+    final local = MaterialLocalizations.of(context);
+    const style = TextStyle(fontSize: 18, color: Colors.white70);
+    final reading = weather;
+    final label = Text(local.formatMediumDate(date), style: style);
+    if (reading == null || !reading.usableAt(date)) return label;
+    final (icon, condition) = switch (reading.code) {
+      0 || 1 => (
+        reading.daytime ? Icons.wb_sunny_outlined : Icons.nightlight_outlined,
+        'Clear',
+      ),
+      2 => (
+        reading.daytime ? Icons.wb_cloudy_outlined : Icons.cloud_outlined,
+        'Partly cloudy',
+      ),
+      3 => (Icons.cloud_outlined, 'Overcast'),
+      45 || 48 => (Icons.foggy, 'Fog'),
+      >= 71 && <= 77 || 85 || 86 => (Icons.ac_unit, 'Snow'),
+      >= 95 => (Icons.thunderstorm_outlined, 'Thunderstorms'),
+      _ => (Icons.umbrella_outlined, 'Rain'),
+    };
+    final time = local.formatTimeOfDay(
+      TimeOfDay.fromDateTime(reading.fetched.toLocal()),
+    );
+    return Row(
+      children: [
+        Expanded(child: label),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: '$condition · $time · Open-Meteo',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 22,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 6),
+              Text('${reading.celsius}°C', style: style),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -331,7 +396,7 @@ class LauncherTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    const labels = ['Home', 'Messages', 'Notifications'];
+    const labels = ['Home', 'Messages', 'Updates'];
     const icons = [
       Icons.home_rounded,
       Icons.chat_bubble_outline,
@@ -343,7 +408,6 @@ class LauncherTabs extends StatelessWidget {
         children: [
           for (var i = 0; i < labels.length; i++)
             Expanded(
-              flex: [8, 11, 14][i],
               child: Semantics(
                 selected: selected == i,
                 button: true,

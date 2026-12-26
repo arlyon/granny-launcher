@@ -7,6 +7,15 @@ class NotifTab extends StatelessWidget {
   final VoidCallback? onPhone;
   const NotifTab({super.key, required this.service, this.onPhone});
 
+  String _section(InboxEntry item, DateTime today) {
+    final date = DateTime.fromMillisecondsSinceEpoch(item.time);
+    if (DateUtils.isSameDay(date, today)) return 'Today';
+    if (DateUtils.isSameDay(date, DateUtils.addDaysToDate(today, -1))) {
+      return 'Yesterday';
+    }
+    return 'Earlier';
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: service,
@@ -16,6 +25,11 @@ class NotifTab extends StatelessWidget {
       final groups = messages
           ? data?.messages.values.toList()
           : data?.alerts.map((a) => [a]).toList();
+      final today = DateTime.now();
+      final sections = <String, List<List<InboxEntry>>>{};
+      for (final group in groups ?? <List<InboxEntry>>[]) {
+        sections.putIfAbsent(_section(group.first, today), () => []).add(group);
+      }
       final partial = messages && data != null && (!data.calls || !data.sms);
       return Column(
         children: [
@@ -29,7 +43,7 @@ class NotifTab extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        messages ? 'Messages' : 'Notifications',
+                        messages ? 'Messages' : 'Updates',
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w600,
@@ -78,19 +92,32 @@ class NotifTab extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 60),
                       child: Text(
-                        messages ? 'You’re all caught up' : 'No notifications',
+                        messages ? 'You’re all caught up' : 'No updates',
                         textAlign: TextAlign.center,
                       ),
                     ),
-                  for (final group in groups ?? <List<InboxEntry>>[]) ...[
-                    const Divider(height: 1, color: Colors.white12),
-                    NotifTile(
-                      key: ValueKey(
-                        messages ? group.first.person : group.first.key,
+                  for (final section in sections.entries) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16, bottom: 8),
+                      child: Text(
+                        section.key,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w500,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
-                      entries: group,
-                      service: service,
                     ),
+                    for (final group in section.value) ...[
+                      const Divider(height: 1, color: Colors.white12),
+                      NotifTile(
+                        key: ValueKey(
+                          messages ? group.first.person : group.first.key,
+                        ),
+                        entries: group,
+                        service: service,
+                      ),
+                    ],
                   ],
                 ],
               ),

@@ -1,11 +1,8 @@
 package com.example.granny_launcher
 
 import android.app.Notification
-import android.app.RemoteInput
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
@@ -50,9 +47,8 @@ class MyNotificationListener : NotificationListenerService() {
         key: String,
         time: Long,
         operation: String,
-        text: String?,
     ): Boolean {
-        // Never deliver a reply to a replacement notification using the same key.
+        // Never open a replacement notification using the same key.
         val item = activeNotifications?.firstOrNull { it.key == key && it.postTime == time } ?: return false
         when (operation) {
             "dismiss" -> {
@@ -61,15 +57,6 @@ class MyNotificationListener : NotificationListenerService() {
 
             "open" -> {
                 (item.notification.contentIntent ?: return false).send()
-            }
-
-            "reply" -> {
-                if (text.isNullOrBlank() || !item.isMessage()) return false
-                val action = item.notification.replyAction() ?: return false
-                val input = action.remoteInputs.first { it.allowFreeFormInput }
-                val intent = Intent()
-                RemoteInput.addResultsToIntent(arrayOf(input), intent, Bundle().apply { putCharSequence(input.resultKey, text) })
-                action.actionIntent.send(this, 0, intent)
             }
 
             else -> {

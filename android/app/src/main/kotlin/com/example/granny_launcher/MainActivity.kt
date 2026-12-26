@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.admin.DevicePolicyManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -317,9 +318,9 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
-                    "open", "dismiss", "reply" -> {
+                    "open", "dismiss" -> {
                         val listener = MyNotificationListener.instance
-                        result.success(listener?.perform(key, time, call.method, call.argument<String>("text")) == true)
+                        result.success(listener?.perform(key, time, call.method) == true)
                     }
 
                     else -> {
@@ -334,6 +335,19 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "startVoiceCommand" -> {
+                        // On Pixel the Google app handles voice commands for Gemini.
+                        val intent = Intent(Intent.ACTION_VOICE_COMMAND).setPackage("com.google.android.googlequicksearchbox")
+                        try {
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: ActivityNotFoundException) {
+                            result.success(false)
+                        } catch (_: SecurityException) {
+                            result.success(false)
+                        }
+                    }
+
                     "showAssistant" -> {
                         // Request the system assistant without leaving lock task mode.
                         val shown =

@@ -136,14 +136,14 @@ class HomeTabState extends State<HomeTab> {
   }
 
   Future<void> _showAssistant() async {
-    try {
-      if (await _systemChannel.invokeMethod<bool>('showAssistant') == true) {
-        return;
+    for (final method in const ['startVoiceCommand', 'showAssistant']) {
+      try {
+        if (await _systemChannel.invokeMethod<bool>(method) == true) return;
+      } on PlatformException {
+        // Kiosk policy can block the voice activity but allow the overlay.
       }
-    } on PlatformException {
-      // Android may block the assistant while the launcher is pinned.
+      if (!mounted) return;
     }
-    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('The voice assistant is unavailable.')),
     );

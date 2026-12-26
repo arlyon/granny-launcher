@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
+import '../../services/app_service.dart';
 import '../../services/notif_service.dart';
 
 class NotifTile extends StatefulWidget {
@@ -15,6 +16,7 @@ class NotifTile extends StatefulWidget {
 class _NotifTileState extends State<NotifTile> {
   bool _busy = false;
   late final _photo = _loadPhoto();
+  final _icons = <String, Future<Uint8List?>>{};
 
   Future<Uint8List?> _loadPhoto() async {
     final id = widget.entries.first.contact;
@@ -30,42 +32,14 @@ class _NotifTileState extends State<NotifTile> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      String? text;
-      if (action == 'reply') {
-        String draft = '';
-        text = await showDialog<String>(
-          context: context,
-          builder: (context) => AlertDialog(
-            scrollable: true,
-            title: Text('Reply to ${entry.title} · ${entry.app}'),
-            content: TextField(
-              autofocus: true,
-              minLines: 1,
-              maxLines: 4,
-              onChanged: (value) => draft = value.trim(),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (draft.isNotEmpty) Navigator.pop(context, draft);
-                },
-                child: const Text('Send'),
-              ),
-            ],
-          ),
-        );
-        if (text == null || !mounted) return;
-      }
-      final ok = await widget.service.act(entry, action, text);
+      final ok = await widget.service.act(entry, action);
       if (!ok && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Action unavailable. Open the original app to continue.',
+              action == 'open'
+                  ? 'Could not open ${entry.app}.'
+                  : 'Could not update this item. Please try again.',
             ),
           ),
         );
@@ -84,25 +58,128 @@ class _NotifTileState extends State<NotifTile> {
         : '${local.formatShortDate(date)} · $time';
   }
 
+  Widget _source(InboxEntry item, double size) {
+    final package = item.package;
+    final fallback = Icon(switch (item.kind) {
+      EntryKind.call || EntryKind.missed => Icons.phone_missed,
+      EntryKind.alert => Icons.notifications_none,
+      _ => Icons.chat_bubble_outline,
+    }, size: size);
+    if (package == null) return fallback;
+    return FutureBuilder<Uint8List?>(
+      future: _icons.putIfAbsent(
+        package,
+        () => AppService().getAppIcon(package),
+      ),
+      builder: (_, snap) => snap.hasData
+          ? Image.memory(
+              snap.data!,
+              width: size,
+              height: size,
+              errorBuilder: (_, _, _) => fallback,
+            )
+          : fallback,
+    );
+  }
+
+  Widget _entry(InboxEntry item, {required bool alert}) {
+    final canOpen = item.canOpen;
+    final call = item.kind == EntryKind.call;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: widget.entries.length > 1 && canOpen && !_busy
+              ? () => _act(item, 'open')
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (!alert) ...[
+                            _source(item, 20),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: Text(
+                              '${item.app} · ${_stamp(item)}',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                color: Color(0xFFBDCAD8),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (item.body.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          item.body,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (canOpen && !alert && !call)
+                  const Icon(Icons.chevron_right, color: Colors.white70),
+              ],
+            ),
+          ),
+        ),
+        if (!alert)
+          Wrap(
+            spacing: 8,
+            children: [
+              if (call && canOpen)
+                TextButton.icon(
+                  onPressed: _busy ? null : () => _act(item, 'open'),
+                  icon: const Icon(Icons.call_outlined),
+                  label: Text(item.dialable ? 'Call back' : 'Open phone'),
+                ),
+              TextButton.icon(
+                onPressed: _busy ? null : () => _act(item, 'handled'),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  minimumSize: const Size(48, 48),
+                ),
+                icon: const Icon(Icons.check, size: 20),
+                label: Text(call ? 'Done' : 'Mark as done'),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final first = widget.entries.first;
     final alert = first.kind == EntryKind.alert;
     final name = first.name ?? (first.title.isEmpty ? first.app : first.title);
     return InkWell(
-      onTap: alert ? () => _act(first, 'open') : null,
+      onTap: widget.entries.length == 1 && first.canOpen && !_busy
+          ? () => _act(first, 'open')
+          : null,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.only(top: 16, bottom: 6),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (alert)
-              const Icon(Icons.notifications_none)
+              _source(first, 32)
             else
               FutureBuilder<Uint8List?>(
                 future: _photo,
                 builder: (_, snap) => CircleAvatar(
-                  radius: 22,
+                  radius: 24,
                   backgroundColor: const Color(0xFF21374D),
                   backgroundImage: snap.hasData
                       ? MemoryImage(snap.data!)
@@ -124,56 +201,7 @@ class _NotifTileState extends State<NotifTile> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  for (final item in widget.entries) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      '${item.app} · ${_stamp(item)}',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: Color(0xFFBDCAD8),
-                      ),
-                    ),
-                    if (item.body.isNotEmpty)
-                      Text(
-                        item.body,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    if (!alert)
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          if (item.dialable || item.package != null)
-                            TextButton(
-                              onPressed: _busy
-                                  ? null
-                                  : () => _act(
-                                      item,
-                                      item.canReply ? 'reply' : 'open',
-                                    ),
-                              child: Text(switch (item.kind) {
-                                EntryKind.call => 'Call back',
-                                EntryKind.sms => 'Reply',
-                                _ =>
-                                  item.canReply
-                                      ? 'Reply'
-                                      : item.live
-                                      ? 'Open'
-                                      : 'Open app',
-                              }),
-                            ),
-                          TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _act(item, 'handled'),
-                            child: const Text(
-                              'Done',
-                              style: TextStyle(color: Colors.white70),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
+                  for (final item in widget.entries) _entry(item, alert: alert),
                 ],
               ),
             ),
