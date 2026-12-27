@@ -22,7 +22,10 @@ const _kPin = '1996';
 const _kMaxContacts = 6;
 
 class AdminOverlay extends StatefulWidget {
-  const AdminOverlay({super.key});
+  const AdminOverlay({super.key, this.onUnlocked, this.onClose});
+
+  final VoidCallback? onUnlocked;
+  final VoidCallback? onClose;
 
   @override
   State<AdminOverlay> createState() => _AdminOverlayState();
@@ -61,6 +64,7 @@ class _AdminOverlayState extends State<AdminOverlay>
 
   void _onPinCompleted(String pin) {
     if (pin == _kPin) {
+      if (widget.onUnlocked case final onUnlocked?) return onUnlocked();
       setState(() {
         _unlocked = true;
         _showError = false;
@@ -81,7 +85,7 @@ class _AdminOverlayState extends State<AdminOverlay>
         backgroundColor: const Color(0xFF111111),
         leading: IconButton(
           icon: const Icon(Icons.close, color: Colors.white, size: 32),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: widget.onClose ?? () => Navigator.of(context).pop(),
         ),
         title: Text(
           _unlocked ? 'Admin Settings' : 'Admin Access',
@@ -173,6 +177,7 @@ class _AdminOverlayState extends State<AdminOverlay>
                 length: 4,
                 obscureText: true,
                 autofocus: true,
+                closeKeyboardWhenCompleted: widget.onUnlocked == null,
                 controller: _pinController,
                 defaultPinTheme: defaultTheme,
                 focusedPinTheme: focusedTheme,

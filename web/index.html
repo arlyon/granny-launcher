@@ -1,46 +1,53 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
-
-  <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
-
-  <!-- iOS meta tags & icons -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="granny_launcher">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>granny_launcher</title>
-  <link rel="manifest" href="manifest.json">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Granny Launcher · Interactive guide</title>
+  <meta name="description" content="Try a simpler Android home screen. Explore quick dial, messages, emergency help and settings in an interactive Flutter demo.">
+  <link rel="stylesheet" href="guide.css">
+  <script defer src="guide.js"></script>
+  <script defer src="flutter_bootstrap.js"></script>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+  <main>
+    <header>
+      <nav><strong>Granny Launcher</strong><a href="https://github.com/arlyon/granny-launcher">GitHub ↗</a></nav>
+      <h1>A familiar face<br>on the phone.</h1>
+      <p>Give someone you love a simpler Android home screen. Keep the people they call and the apps they use within easy reach.</p>
+      <a class="download" href="https://github.com/arlyon/granny-launcher/releases/download/latest/app-release.apk">Download Android APK ↓</a>
+    </header>
+    <p class="hint">Choose a heading to try it in the phone, or explore the phone and let the guide follow along.</p>
+    <section id="home"><h2><a href="#home">Home screen</a></h2>
+      <p>Time, weather and battery level sit above two short lists. The bottom row stays put as you scroll, so Home is always in the same place.</p></section>
+    <section id="contacts"><h2><a href="#contacts">Quick dial</a></h2>
+      <p>Pin up to six people. On Android, tapping a familiar name opens a phone link. In this preview you can try a call without dialling anyone.</p></section>
+    <section id="apps"><h2><a href="#apps">Favourite apps</a></h2>
+      <p>Choose the apps worth keeping on the home screen. Try Camera or Maps, or tap the torch to see it switch on. The demo never uses your hardware.</p></section>
+    <section id="messages"><h2><a href="#messages">Messages</a></h2>
+      <p>Find conversations and missed calls together. The number on the tab tells you there’s something to catch up on. On Android, tap a conversation to open the original app.</p></section>
+    <section id="updates"><h2><a href="#updates">Updates</a></h2>
+      <p>Calendar reminders and other app notifications have their own tab. They stay out of the way when you’re looking for a message from family.</p></section>
+    <section id="sos"><h2><a href="#sos">Emergency help</a></h2>
+      <p>Hold the red button for two seconds. Let go early to cancel. On a configured phone, the launcher attempts to call your chosen contact and send a text, including location when available.</p>
+      <p><strong>The demo cannot call or text anyone.</strong> The Android feature needs permissions and a working network. It is not a substitute for emergency services.</p></section>
+    <section id="lock"><h2><a href="#lock">Protected settings</a></h2>
+      <p>Tap <strong>Home ten times in five seconds</strong> to open Admin Access. This lock keeps everyday taps from changing the layout. It doesn’t lock the whole device.</p>
+      <p class="pin">Demo PIN <strong>1996</strong></p>
+      <p>Type the four digits in the phone. A wrong PIN shakes and clears the boxes so you can try again. Select × to leave without changing anything.</p></section>
+    <section id="settings"><h2><a href="#settings">Admin settings</a></h2>
+      <p>A trusted helper can choose contacts, apps and an SOS number on Android. In the preview, explore the sample shortcuts or try Appearance and Church mode. Returning Home locks settings again.</p></section>
+    <section id="appearance"><h2><a href="#appearance">Text size</a></h2>
+      <p>Choose one of five sizes, then return Home to compare. Larger labels get more room as the grid changes from three columns to two.</p></section>
+    <section id="church"><h2><a href="#church">Church mode</a></h2>
+      <p>Set a place where the phone should go quiet automatically. Android needs location and sound permissions. Try the switch for a fictional church here, without sharing your location.</p></section>
+    <footer>All preview data is fictional. Reload to reset. <a href="https://github.com/arlyon/granny-launcher#installation">Installation guide ↗</a></footer>
+  </main>
+  <aside aria-label="Interactive Flutter demo">
+    <div id="phone"><div id="preview"></div><p id="status" role="status">Loading the phone…</p></div>
+    <small>Interactive demo · No real calls or texts</small>
+  </aside>
+  <button id="toggle" aria-expanded="false">Try the phone</button>
 </body>
 </html>

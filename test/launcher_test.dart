@@ -7,6 +7,7 @@ import 'package:granny_launcher/main.dart';
 import 'package:granny_launcher/models/app_contact.dart';
 import 'package:granny_launcher/services/notif_service.dart';
 import 'package:granny_launcher/services/weather_service.dart';
+import 'package:granny_launcher/ui/admin_overlay.dart';
 import 'package:granny_launcher/ui/home_screen.dart';
 import 'package:granny_launcher/ui/home_tab.dart';
 import 'package:granny_launcher/ui/notif_tab.dart';
@@ -61,6 +62,51 @@ void main() {
       expect(inbox.messages.values.single.length, 2);
     },
   );
+
+  testWidgets('tour unlocks only after a correct PIN and can close', (
+    tester,
+  ) async {
+    var unlocks = 0;
+    var closed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminOverlay(
+          onUnlocked: () => unlocks++,
+          onClose: () => closed = true,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(EditableText), '1234');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(unlocks, 0);
+    await tester.enterText(find.byType(EditableText), '1996');
+    await tester.pump();
+    expect(unlocks, 1);
+    await tester.tap(find.byIcon(Icons.close));
+    expect(closed, isTrue);
+  });
+
+  testWidgets('tour SOS completes without starting the phone flow', (
+    tester,
+  ) async {
+    var holds = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SosButton(sosNumber: null, onDemoHold: () => holds++),
+        ),
+      ),
+    );
+    final held = await tester.startGesture(
+      tester.getCenter(find.text('Hold for SOS')),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await held.up();
+    expect(holds, 1);
+    expect(find.byType(SnackBar), findsNothing);
+  });
 
   testWidgets(
     'SOS cancels on tap, early release or drag out; a full hold activates once',

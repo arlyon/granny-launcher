@@ -10,7 +10,8 @@ import '../../services/communication_service.dart';
 class SosButton extends StatefulWidget {
   final String? sosNumber;
 
-  const SosButton({super.key, required this.sosNumber});
+  final VoidCallback? onDemoHold;
+  const SosButton({super.key, required this.sosNumber, this.onDemoHold});
 
   @override
   State<SosButton> createState() => _SosButtonState();
@@ -43,6 +44,7 @@ class _SosButtonState extends State<SosButton>
     _progress.forward(from: 0);
     _timer = Timer(_duration, () {
       _cancel();
+      if (widget.onDemoHold case final onDemoHold?) return onDemoHold();
       HapticFeedback.heavyImpact();
       _onPressed(context);
     });

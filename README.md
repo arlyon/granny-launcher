@@ -1,77 +1,49 @@
-# 👵 Granny Launcher
-**A high-contrast, safety-first Android launcher designed specifically for seniors.**
+# Granny Launcher
 
-![Screenshot_2026-04-10-22-56-11-29_ac2371854fcfac2515c562e45fe82b3e](https://github.com/user-attachments/assets/c7a112af-ec76-4245-a38b-6ebe46abda13)
+An Android home screen for people who want to call family, read messages and find their favourite apps without hunting through menus. A trusted helper can set it up, then leave the everyday controls in familiar places.
 
-Granny Launcher strips away the complexity of modern smartphones, replacing the "UI labyrinth" with a high-visibility, simplified experience. It focuses on what matters: staying connected, staying safe, and being legible.
+**[Try the interactive guide](https://arlyon.github.io/granny-launcher/)** · [Download the Android APK](https://github.com/arlyon/granny-launcher/releases/download/latest/app-release.apk) · [Releases](https://github.com/arlyon/granny-launcher/releases)
 
----
+[![The interactive guide beside Granny Launcher’s home screen with quick dial, favourite apps and a red Hold for SOS button](docs/tour.png)](https://arlyon.github.io/granny-launcher/)
 
-## ✨ Key Features
+Choose a heading in the guide to open that part of the phone, or use the phone and watch the guide follow along. The Flutter preview uses fictional data. It can’t place calls, send texts or change your device settings.
 
-- 🟡 High Contrast UI: Optimized for visual clarity using a specialized Black & Yellow theme.
-- 🆘 One-Tap SOS: Triggers an immediate phone call and sends an SMS with the user's live GPS location to a designated emergency contact.
-- 📌 Pinned Essentials: Admin-controlled pinning for up to 6 contacts and 8 apps to prevent clutter.
-- 📏 Adaptive Scaling: 5 levels of UI scaling (XS to XL) that override system settings.
-- 🔒 Kiosk Mode: When set as Device Owner, it locks the status bar and prevents accidental exits.
-- 🔔 Smart Notifs: Massive, readable tiles for missed calls and messages.
+## Everyday use
 
----
+- **Home** keeps the time, weather, battery level, up to six favourite contacts and pinned apps together. Choose from five text sizes.
+- **Messages** brings conversations and missed calls together. Other notifications go to **Updates**.
+- **[Emergency help](https://arlyon.github.io/granny-launcher/#sos)** takes a two-second hold. Release early to cancel. On a configured phone, the launcher attempts to call your chosen contact and text them your location if available. Delivery depends on permissions and connectivity. This is not a replacement for emergency services.
+- **Church mode** can quiet the phone at selected locations.
 
-## 🛠 The "Silent" Update Process
+## Installation
 
-Granny Launcher is designed to be maintained remotely, so the user never has to interact with a confusing "Install" prompt.
+1. [Download the APK](https://github.com/arlyon/granny-launcher/releases/download/latest/app-release.apk) on the Android phone and open it. Android may ask you to allow installation from your browser.
+2. In Android Settings, choose **Apps → Default apps → Home app → Granny Launcher**. Menu names vary by phone.
+3. Tap **Home ten times within five seconds**. Enter `1996` to open **Admin Settings**. [Try the lock in the browser](https://arlyon.github.io/granny-launcher/#lock).
+4. Pin contacts and apps, choose a readable text size and add an SOS number with the contact’s agreement. Check **Setup and permissions** for the features you want to use.
 
-1. The Check: On every boot (and periodically via WorkManager), the app fetches a version.json from the remote repository.
-   Target: https://github.com/arlyon/granny-launcher/releases/download/latest/version.json
+The current PIN is fixed and public. It helps prevent accidental edits, not unauthorised access. It doesn’t replace Android’s screen lock.
 
-2. The Download: If a newer version is found, the UpdateService uses the Dio library to download the latest .apk into secure temporary storage.
+## Permissions and data
 
-3. The Silent Installation (Native Power): Instead of using a standard Intent, the app invokes a native Kotlin PackageInstaller session.
+Notification access lets the launcher read messages and alerts. Contacts, phone and SMS permissions support quick dial and emergency help. Location can be used for SOS, local weather and Church mode. Weather requests send approximate coordinates to [Open-Meteo](https://open-meteo.com/). The launcher checks GitHub for updates.
 
-Note: Silent Installation requires the app to be set as the Device Owner.
+### Optional managed-device setup
 
-- Kotlin Session: The app opens a PackageInstaller.Session, streams the APK bytes, and commits.
-- The Handover: The Android system replaces the app in the background.
-- The Result: UpdateReceiver logs the success, and the launcher restarts automatically.
+Kiosk controls and silent installation require Android Device Owner privileges. **You don’t need these for ordinary use.** Only provision a dedicated device you administer. Android may require a fresh device without accounts, and removing management can require a reset.
 
----
-
-## 🚀 Setup & Installation
-
-To unlock Kiosk Mode and Silent Updates, you must grant the app Device Owner status via ADB.
-
-1. Install the APK via usual methods.
-2. Enable USB Debugging on the device.
-3. Run the following ADB command:
-
-```
+```sh
 adb shell dpm set-device-owner com.example.granny_launcher/.DeviceAdminReceiver
 ```
 
-### Post-Installation Checklist
-- [ ] Set Granny Launcher as the Default Home App.
-- [ ] Grant Notification Access in System Settings.
-- [ ] Grant SMS, Phone, and Location permissions.
-- [ ] (Optional) Disable Edge Panels and Bixby side-keys.
+## Development
 
----
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter run                       # Android device
+flutter run -d chrome -t lib/tour.dart  # Interactive web guide
+```
 
-## 🏗 Tech Stack
-- Framework: Flutter (Dart)
-- Native Core: Kotlin (DevicePolicyManager, PackageInstaller API)
-- Background Tasks: WorkManager
-- State Management: ValueNotifiers
-- Storage: SharedPreferences
-
----
-
-## 🔒 Security & Privacy
-- No Cloud: All pinning data is stored locally on the device.
-- Admin Panel: Manage settings using an admin panel, openable by clicking 'home' 10 times in a row.
-- Admin PIN: Settings are protected by a 4-digit PIN (Default: 1996).
-- Direct SMS: SOS messages are sent via SmsManager API for maximum reliability.
-
----
-
-*Built with ❤️ to keep our grandparents connected.*
+The [Pages workflow](.github/workflows/pages.yml) builds the guide from `web/` and `lib/tour.dart`. It publishes to GitHub Pages separately from the Android release workflow.
