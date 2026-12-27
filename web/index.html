@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Granny Launcher · Interactive guide</title>
-  <meta name="description" content="Try a simpler Android home screen. Explore quick dial, messages, emergency help and settings in an interactive Flutter demo.">
+  <meta name="description" content="Explore Granny Launcher, a simpler Android home screen with quick dial, messages and emergency help.">
   <link rel="stylesheet" href="guide.css">
   <script defer src="guide.js"></script>
   <script defer src="flutter_bootstrap.js"></script>
@@ -22,45 +22,43 @@
     <section id="home"><h2><a href="#home">Home screen</a></h2>
       <p>Time, weather and battery level sit above two short lists. The bottom row stays put as you scroll, so Home is always in the same place.</p></section>
     <section id="contacts"><h2><a href="#contacts">Quick dial</a></h2>
-      <p>Pin up to six people. On Android, tapping a familiar name opens a phone link. In this preview you can try a call without dialling anyone.</p></section>
+      <p>Pin up to six people to Home. Tap a name to call them.</p></section>
     <section id="apps"><h2><a href="#apps">Favourite apps</a></h2>
-      <p>Choose the apps worth keeping on the home screen. Try Camera or Maps, or tap the torch to see it switch on. The demo never uses your hardware.</p></section>
+      <p>Keep everyday apps like Camera and Maps on Home. The torch and voice assistant stay within reach below them.</p></section>
     <section id="messages"><h2><a href="#messages">Messages</a></h2>
-      <p>Find conversations and missed calls together. The number on the tab tells you there’s something to catch up on. On Android, tap a conversation to open the original app.</p></section>
+      <p>Find conversations and missed calls together. Tap a conversation to open the original app, or use Call to ring someone back.</p></section>
     <section id="updates"><h2><a href="#updates">Updates</a></h2>
       <p>Calendar reminders and other app notifications have their own tab. They stay out of the way when you’re looking for a message from family.</p></section>
     <section id="sos"><h2><a href="#sos">Emergency help</a></h2>
-      <p>Hold the red button for two seconds. Let go early to cancel. On a configured phone, the launcher attempts to call your chosen contact and send a text, including location when available.</p>
-      <p><strong>The demo cannot call or text anyone.</strong> The Android feature needs permissions and a working network. It is not a substitute for emergency services.</p></section>
+      <p>Hold the red SOS button for two seconds to call your chosen contact and send them a text with your location when available. Let go early to cancel.</p></section>
     <section id="lock"><h2><a href="#lock">Protected settings</a></h2>
       <p>Tap <strong>Home ten times in five seconds</strong> to open Admin Access. This lock keeps everyday taps from changing the layout. It doesn’t lock the whole device.</p>
-      <p class="pin">Demo PIN <strong>1996</strong></p>
+      <p class="pin">Admin PIN <strong>1996</strong></p>
       <p>Type the four digits in the phone. A wrong PIN shakes and clears the boxes so you can try again. Select × to leave without changing anything.</p></section>
     <section id="settings"><h2><a href="#settings">Admin settings</a></h2>
-      <p>Try changing what appears on Home. The preview uses the launcher’s own settings screens with sample data. Changes last until you reload. Returning Home locks settings again.</p></section>
+      <p>Choose who appears on Home, adjust the text size and set up emergency help. Returning Home locks settings again.</p></section>
     <section id="manage-contacts"><h2><a href="#manage-contacts">Choose contacts</a></h2>
-      <p>Add someone from the sample address book or remove a favourite. Return Home to see your new quick dial list.</p></section>
+      <p>Add someone from your address book or remove a favourite. Return Home to see your new quick dial list.</p></section>
     <section id="manage-apps"><h2><a href="#manage-apps">Choose apps</a></h2>
       <p>Open the app picker and try adding Calendar. Only the shortcuts change, not the apps installed on a device.</p></section>
     <section id="appearance"><h2><a href="#appearance">Text size</a></h2>
       <p>Choose one of five sizes, then return Home to compare. Larger labels get more room as the grid changes from three columns to two.</p></section>
     <section id="shortcuts"><h2><a href="#shortcuts">Phone and messages</a></h2>
-      <p>Choose which app opens for calls or messages. In the browser these shortcuts stay inside the demo.</p></section>
+      <p>Choose which app opens for calls or messages.</p></section>
     <section id="manage-sos"><h2><a href="#manage-sos">SOS contact</a></h2>
-      <p>On Android, agree on an emergency contact before saving their number. In the guide, use only a fictional number.</p></section>
+      <p>Choose someone who knows what to do when you need help. Save their number here.</p></section>
     <section id="church"><h2><a href="#church">Church mode</a></h2>
-      <p>Set a place where the phone should go quiet automatically. Android needs location and sound permissions. Try the switch for a fictional church here, without sharing your location.</p></section>
+      <p>Set a place where the phone should go quiet automatically. Android needs location and sound permissions.</p></section>
     <section id="permissions"><h2><a href="#permissions">Setup and permissions</a></h2>
-      <p>Review the Android setup checklist. The preview won’t request access to your notifications or contacts.</p></section>
+      <p>Use the checklist to set Granny Launcher as your home app and grant notification access.</p></section>
     <section id="manage-updates"><h2><a href="#manage-updates">About and updates</a></h2>
-      <p>Check the launcher version and look for an update. The preview never downloads an APK from this screen.</p></section>
+      <p>Check the launcher version and look for an update.</p></section>
     <section id="device"><h2><a href="#device">Device management</a></h2>
-      <p>Device Owner controls are for managed Android phones. The preview behaves like an unmanaged phone and cannot change the default launcher.</p></section>
-    <footer>All preview data is fictional. Reload to reset. <a href="https://github.com/arlyon/granny-launcher#installation">Installation guide ↗</a></footer>
+      <p>On managed Android phones, a Device Owner can hide the status bar to prevent accidental swipes.</p></section>
+    <footer><a href="https://github.com/arlyon/granny-launcher#installation">Installation guide ↗</a></footer>
   </main>
-  <aside aria-label="Interactive Flutter demo">
+  <aside aria-label="Granny Launcher">
     <div id="phone"><div id="preview"></div><p id="status" role="status">Loading the phone…</p></div>
-    <small>Interactive demo · No real calls or texts</small>
   </aside>
   <button id="toggle" aria-expanded="false">Try the phone</button>
 </body>

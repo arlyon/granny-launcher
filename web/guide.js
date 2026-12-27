@@ -9,7 +9,7 @@ function preview(open) {
   toggle.setAttribute('aria-expanded', String(open));
   document.querySelector('main').inert = open;
   toggle.textContent = open ? 'Back to guide' : 'Try the phone';
-  if (open && requested === 'lock') toggle.textContent = 'Demo PIN: 1996 · Back to guide';
+  if (open && requested === 'lock') toggle.textContent = 'PIN: 1996 · Back to guide';
 }
 
 toggle.onclick = () => preview(!document.body.classList.contains('open'));
@@ -31,7 +31,7 @@ window.showChapter = function (id) {
     if (link.hash === '#' + id) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   }
-  if (toggle.offsetWidth && id === 'lock') toggle.textContent = 'Demo PIN: 1996 · Back to guide';
+  if (toggle.offsetWidth && id === 'lock') toggle.textContent = 'PIN: 1996 · Back to guide';
   else if (document.body.classList.contains('open')) toggle.textContent = 'Back to guide';
   requested = id;
   history.replaceState(null, '', '#' + id);

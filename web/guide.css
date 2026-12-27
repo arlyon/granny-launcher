@@ -27,7 +27,6 @@ aside::before { content: ''; position: absolute; inset: 0 -4vw; background: radi
 #phone { position: relative; width: min(100%, 390px, 49dvh); height: min(86dvh, 810px); border-radius: 36px; border: 8px solid #19232d; box-shadow: 0 0 0 2px #74818b, 0 28px 48px -18px #142e464d; overflow: hidden; background: #080b10; color: #ebf2fa }
 #preview { position: absolute; inset: 0 }
 #status { position: absolute; top: 42%; width: 100%; text-align: center; color: inherit; pointer-events: none }
-small { color: #425360; font-size: 14px }
 #toggle { display: none }
 @media (max-width: 800px), (max-height: 640px) {
   body { display: block; padding: 0 4vw; max-width: 620px }

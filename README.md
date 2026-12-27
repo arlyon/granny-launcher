@@ -6,13 +6,13 @@ An Android home screen for people who want to call family, read messages and fin
 
 [![The interactive guide beside Granny Launcher’s home screen with quick dial, favourite apps and a red Hold for SOS button](docs/tour.png)](https://arlyon.github.io/granny-launcher/)
 
-Choose a heading in the guide to open that part of the phone, or use the phone and watch the guide follow along. The Flutter preview uses fictional data. It can’t place calls, send texts or change your device settings.
+Choose a heading in the guide to open that part of the phone, or use the phone and watch the guide follow along.
 
 ## Everyday use
 
 - **Home** keeps the time, weather, battery level, up to six favourite contacts and pinned apps together. Choose from five text sizes.
 - **Messages** brings conversations and missed calls together. Other notifications go to **Updates**.
-- **[Emergency help](https://arlyon.github.io/granny-launcher/#sos)** takes a two-second hold. Release early to cancel. On a configured phone, the launcher attempts to call your chosen contact and text them your location if available. Delivery depends on permissions and connectivity. This is not a replacement for emergency services.
+- **[Emergency help](https://arlyon.github.io/granny-launcher/#sos)** takes a two-second hold. Release early to cancel. On a configured phone, the launcher attempts to call your chosen contact and text them your location if available.
 - **Church mode** can quiet the phone at selected locations.
 
 ## Installation
