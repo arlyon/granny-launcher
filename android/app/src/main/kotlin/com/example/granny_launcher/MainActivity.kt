@@ -318,6 +318,19 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    "call" -> {
+                        val number = call.argument<String>("number").orEmpty()
+                        if (!number.matches(Regex("[+]?[0-9]{3,15}")) ||
+                            checkSelfPermission(android.Manifest.permission.CALL_PHONE) !=
+                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) {
+                            result.success(false)
+                        } else {
+                            startActivity(Intent(Intent.ACTION_CALL, android.net.Uri.fromParts("tel", number, null)))
+                            result.success(true)
+                        }
+                    }
+
                     "open", "dismiss" -> {
                         val listener = MyNotificationListener.instance
                         result.success(listener?.perform(key, time, call.method) == true)

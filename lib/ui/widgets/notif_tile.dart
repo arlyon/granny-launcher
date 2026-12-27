@@ -36,11 +36,11 @@ class _NotifTileState extends State<NotifTile> {
       if (!ok && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              action == 'open'
-                  ? 'Could not open ${entry.app}.'
-                  : 'Could not update this item. Please try again.',
-            ),
+            content: Text(switch (action) {
+              'call' => 'Could not place the call. Check phone permission.',
+              'open' => 'Could not open ${entry.app}.',
+              _ => 'Could not update this item. Please try again.',
+            }),
           ),
         );
       }
@@ -138,11 +138,11 @@ class _NotifTileState extends State<NotifTile> {
           Wrap(
             spacing: 8,
             children: [
-              if (call && canOpen)
+              if (item.dialable)
                 TextButton.icon(
-                  onPressed: _busy ? null : () => _act(item, 'open'),
+                  onPressed: _busy ? null : () => _act(item, 'call'),
                   icon: const Icon(Icons.call_outlined),
-                  label: Text(item.dialable ? 'Call back' : 'Open phone'),
+                  label: const Text('Call'),
                 ),
               TextButton.icon(
                 onPressed: _busy ? null : () => _act(item, 'handled'),

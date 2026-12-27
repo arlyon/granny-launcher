@@ -24,7 +24,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _homeTabKey = GlobalKey<HomeTabState>();
-  late final _inbox = NotifService(openSmsInbox: () => _shortcut(phone: false));
+  late final _inbox = NotifService(openSmsInbox: _openSmsInbox);
   final _battery = Battery();
   final _timers = <Timer>[];
   StreamSubscription<BatteryState>? _batteryChanges;
@@ -131,18 +131,11 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _shortcut({required bool phone}) async {
-    if (preview case final device?) {
-      return device.simulate(phone ? 'Phone' : 'Messages');
-    }
-    final store = StorageService();
+  Future<void> _openSmsInbox() async {
+    if (preview case final device?) return device.simulate('Messages');
     final cfg =
-        QuickActionIntent.tryParse(
-          await (phone ? store.getPhoneIntent() : store.getSmsIntent()),
-        ) ??
-        (phone
-            ? const QuickActionIntent(action: 'android.intent.action.DIAL')
-            : QuickActionIntent.messagesApp);
+        QuickActionIntent.tryParse(await StorageService().getSmsIntent()) ??
+        QuickActionIntent.messagesApp;
     try {
       await AndroidIntent(
         action: cfg.action,
@@ -268,10 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       key: _homeTabKey,
                       onAdminRequested: _showPinOverlay,
                     ),
-                    NotifTab(
-                      service: _inbox,
-                      onPhone: () => _shortcut(phone: true),
-                    ),
+                    NotifTab(service: _inbox, messages: true),
                     NotifTab(service: _inbox),
                   ],
                 ),

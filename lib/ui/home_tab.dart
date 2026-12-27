@@ -194,13 +194,9 @@ class HomeTabState extends State<HomeTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _sectionHeader('Quick dial'),
-                const SizedBox(height: 8),
-                _buildContactGrid(),
-                const SizedBox(height: 20),
-                _sectionHeader('Apps'),
-                const SizedBox(height: 8),
-                _buildAppGrid(),
+                KeyedSubtree(key: _contactsAnchor, child: _buildContactGrid()),
+                const SizedBox(height: 24),
+                KeyedSubtree(key: _appsAnchor, child: _buildAppGrid()),
                 const SizedBox(height: 12),
               ],
             ),
@@ -208,18 +204,6 @@ class HomeTabState extends State<HomeTab> {
         ),
         _buildHomeActions(),
       ],
-    );
-  }
-
-  Widget _sectionHeader(String title) {
-    return Text(
-      title,
-      key: title == 'Apps' ? _appsAnchor : _contactsAnchor,
-      style: const TextStyle(
-        color: Color(0xFFBDCAD8),
-        fontSize: 18,
-        fontWeight: FontWeight.w500,
-      ),
     );
   }
 

@@ -32,11 +32,11 @@ class InboxEntry {
   final bool live, canDismiss;
 
   bool get canOpen =>
-      kind == EntryKind.alert ||
-      kind == EntryKind.sms ||
-      live ||
-      package != null ||
-      dialable;
+      kind != EntryKind.call &&
+      (kind == EntryKind.alert ||
+          kind == EntryKind.sms ||
+          live ||
+          package != null);
 
   bool get dialable => RegExp(r'^\+?[0-9]{3,15}$').hasMatch(number);
   String get person {
@@ -142,14 +142,12 @@ class NotifService extends ChangeNotifier {
   }
 
   Future<bool> _open(InboxEntry entry) async {
+    if (!entry.canOpen) return false;
     try {
-      if (entry.kind == EntryKind.call || entry.kind == EntryKind.sms) {
+      if (entry.kind == EntryKind.sms) {
         if (entry.dialable &&
             await launchUrl(
-              Uri(
-                scheme: entry.kind == EntryKind.call ? 'tel' : 'sms',
-                path: entry.number,
-              ),
+              Uri(scheme: 'sms', path: entry.number),
               mode: LaunchMode.externalApplication,
             )) {
           return true;
@@ -175,6 +173,17 @@ class NotifService extends ChangeNotifier {
 
   Future<bool> act(InboxEntry entry, String operation) async {
     try {
+      if (operation == 'call') {
+        if (!entry.dialable || entry.kind == EntryKind.alert) return false;
+        if (preview case final device?) {
+          device.simulate('Calling ${entry.name ?? entry.title}');
+          return true;
+        }
+        return await _channel.invokeMethod<bool>('call', {
+              'number': entry.number,
+            }) ??
+            false;
+      }
       if (preview case final device?) {
         if (operation == 'open') {
           device.simulate('Opening ${entry.app}');

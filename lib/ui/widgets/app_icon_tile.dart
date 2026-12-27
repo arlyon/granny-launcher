@@ -21,15 +21,17 @@ class AppIconTile extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          SizedBox(
-            width: 60,
-            height: 60,
-            child: icon != null
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.memory(icon!, fit: BoxFit.cover),
-                  )
-                : const Icon(Icons.apps, color: Colors.white54, size: 48),
+          SizedBox.square(
+            dimension: 60,
+            child: ClipRSuperellipse(
+              borderRadius: BorderRadius.circular(18),
+              child: ColoredBox(
+                color: const Color(0xFF21374D),
+                child: icon != null
+                    ? Image.memory(icon!, fit: BoxFit.cover)
+                    : const Icon(Icons.apps, color: Colors.white70, size: 48),
+              ),
+            ),
           ),
           const SizedBox(height: 8),
           Text(

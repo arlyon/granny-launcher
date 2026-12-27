@@ -13,6 +13,7 @@ import 'package:granny_launcher/ui/home_tab.dart';
 import 'package:granny_launcher/ui/notif_tab.dart';
 import 'package:granny_launcher/ui/widgets/app_icon_tile.dart';
 import 'package:granny_launcher/ui/widgets/contact_card.dart';
+import 'package:granny_launcher/ui/widgets/notif_tile.dart';
 import 'package:granny_launcher/ui/widgets/sos_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -174,6 +175,8 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          expect(find.text('Quick dial'), findsNothing);
+          expect(find.text('Apps'), findsNothing);
           expect(tester.getSize(mic), const Size.square(72));
           final bounds = tester.getRect(mic);
           expect(
@@ -257,6 +260,8 @@ void main() {
           );
           expect(tester.getSize(tab).width, closeTo((width - 24) / 3, 0.01));
         }
+        expect(find.byType(CircleAvatar), findsNWidgets(3));
+        expect(find.byType(ClipRSuperellipse), findsOneWidget);
         final cards = find.byType(ContactCard);
         final sameRow =
             tester.getTopLeft(cards.first).dy ==
@@ -327,9 +332,7 @@ void main() {
     addTearDown(service.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: NotifTab(service: service, onPhone: () {}),
-        ),
+        home: Scaffold(body: NotifTab(service: service, messages: true)),
       ),
     );
     await tester.pumpAndSettle();
@@ -364,7 +367,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Updates'), findsOneWidget);
+    expect(find.text('Updates'), findsNothing);
     expect(find.text('Update only'), findsOneWidget);
     expect(find.text('Chat preview'), findsNothing);
   });
@@ -470,7 +473,49 @@ void main() {
     }
   });
 
-  testWidgets('Phone stays available with an empty or disconnected inbox', (
+  testWidgets(
+    'Call targets only the tapped notification and never opens Phone',
+    (tester) async {
+      const channel = MethodChannel('granny_launcher/notif_control');
+      final numbers = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        if (call.method == 'snapshot') return {'rows': []};
+        expect(call.method, 'call');
+        numbers.add(call.arguments['number'] as String);
+        return numbers.length == 1;
+      });
+      final service = NotifService();
+      addTearDown(service.dispose);
+      final entries = [
+        InboxEntry({...entry('sms', 'sms', 4), 'number': '+12025550123'}),
+        InboxEntry({...entry('call', 'call', 3), 'number': '2025550124'}),
+        InboxEntry({...entry('chat', 'chat', 2), 'number': 'unknown'}),
+        InboxEntry({...entry('call', 'private', 1), 'package': 'dialer'}),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NotifTile(entries: entries, service: service),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Call'), findsNWidgets(2));
+      expect(find.text('Open phone'), findsNothing);
+      await tester.tap(find.text('Call').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Call').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not place the call'), findsOneWidget);
+      expect(await service.act(entries.last, 'call'), isFalse);
+      expect(await service.act(entries.last, 'open'), isFalse);
+      expect(numbers, ['2025550124', '+12025550123']);
+    },
+  );
+
+  testWidgets('Empty and disconnected inboxes have no header or shortcut', (
     tester,
   ) async {
     const channel = MethodChannel('granny_launcher/notif_control');
@@ -486,22 +531,20 @@ void main() {
     );
     final service = NotifService();
     addTearDown(service.dispose);
-    int taps = 0;
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: NotifTab(service: service, onPhone: () => taps++),
-        ),
+        home: Scaffold(body: NotifTab(service: service, messages: true)),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('notification access'), findsOneWidget);
-    await tester.tap(find.text('Phone'));
+    expect(find.text('Phone'), findsNothing);
+    expect(find.text('Messages'), findsNothing);
     connected = true;
     await service.refresh();
     await tester.pumpAndSettle();
     expect(find.textContaining('all caught up'), findsOneWidget);
-    await tester.tap(find.text('Phone'));
-    expect(taps, 2);
+    expect(find.text('Phone'), findsNothing);
+    expect(find.text('Call'), findsNothing);
   });
 }
