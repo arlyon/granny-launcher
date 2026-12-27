@@ -1,39 +1,64 @@
 * { box-sizing: border-box }
-:root { color: #192d39; background: #f7f6f0; font: 18px/1.58 system-ui, sans-serif; --blue: #175e92 }
+:root {
+  --paper: #f3f8ef;
+  --ink: #153d31;
+  --accent: #216248;
+  --wash: #dcecdc;
+  --sans: Nunito, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font: 18px/1.58 system-ui, sans-serif;
+}
 body { margin: auto; max-width: 1180px; display: grid; grid-template-columns: 1fr 46%; gap: 6%; padding: 0 4vw; counter-reset: step }
-main { min-width: 0; padding: 0 12px }
+main { min-width: 0; padding: 0 12px; container-type: inline-size; font: 500 20px/1.55 var(--sans) }
+header { text-align: center }
 nav, footer, .pin { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px }
 nav { padding-top: 36px; font-size: 16px }
-nav strong { font-size: 19px; letter-spacing: -.04em }
-a { color: var(--blue); text-underline-offset: .22em }
-h1 { margin: clamp(56px, 10vh, 120px) 0 24px; font: normal clamp(48px, 5.3vw, 76px)/1.01 Georgia, serif; letter-spacing: -.057em }
-p { margin: 0 0 22px; color: #425360 }
-header p { font-size: 21px }
-.download, button { display: inline-block; border: 0; cursor: pointer; background: #163e57; color: #fbfaf4; font: 600 16px system-ui; text-decoration: none; padding: 15px 22px; border-radius: 30px }
-.download:hover, button:hover { background: var(--blue) }
-.hint, footer { font-size: 16px; margin: 65px 0 26px }
-section { border-top: 1px solid #c8d1d0; padding: 26px 0 15px; scroll-margin: 15vh; counter-increment: step }
-h2 { margin: 0 0 12px; font-size: clamp(21px, 2.2vw, 28px); line-height: 1.22; letter-spacing: -.035em }
-h2 a { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none }
-h2 a::before { content: counter(step, decimal-leading-zero); font: 15px monospace; color: #586d79 }
-h2 a::after { content: '→'; margin-left: auto; font-weight: 400 }
-h2 a:hover, [aria-current] { color: var(--blue) }
-section:has([aria-current]) { border-color: var(--blue); box-shadow: inset 0 2px var(--blue) }
-.pin { background: #deebf1; padding: 12px 22px; border-radius: 12px }
-.pin strong { font: bold 26px monospace; letter-spacing: .3em; color: #153952 }
-footer { padding-bottom: 30vh }
+nav strong { font-size: 21px; letter-spacing: -.04em }
+a { color: var(--accent); text-underline-offset: .22em }
+h1 { margin: 44px 0 22px; font-size: 13.4cqi; font-weight: 800; line-height: 1.04; letter-spacing: -.045em }
+main p { margin: 0 0 22px; color: #354f44; text-wrap: pretty }
+header p { margin-inline: auto; max-width: 39ch; font-size: clamp(20px, 4.8cqi, 23px); line-height: 1.42 }
+.download, button { display: inline-block; border: 0; cursor: pointer; background: var(--accent); color: #fbfaf4; font: 700 17px/1.3 var(--sans); text-decoration: none; padding: 15px 22px; border-radius: 30px }
+.download:hover, button:hover { background: var(--ink) }
+.hint { text-align: center; max-width: 38ch; margin: 36px auto 20px; font-size: 17px; line-height: 1.45 }
+section { padding: 16px 0 6px 16cqi; scroll-margin: 15vh; counter-increment: step }
+h2 { margin: 0 0 4px; font-size: clamp(22px, 6cqi, 30px); font-weight: 800; line-height: 1.22; letter-spacing: -.025em }
+h2 a { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; color: inherit; text-decoration: none }
+h2 a::before {
+  content: counter(step);
+  position: absolute;
+  left: -16cqi;
+  width: min(12cqi, 48px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--accent);
+  font-size: 18px;
+}
+h2 a::after { content: '→'; margin-left: auto; font-family: system-ui; font-weight: 400; color: var(--accent) }
+h2 a:hover, [aria-current] { color: var(--accent) }
+h2 [aria-current]::before { background: var(--accent); color: var(--paper) }
+.pin { background: var(--wash); padding: 12px 22px; border-radius: 12px }
+.pin strong { font: bold 26px monospace; letter-spacing: .3em; color: var(--ink) }
+footer { font-size: 16px; margin: 65px 0 26px; padding-bottom: 30vh }
 aside { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px }
-aside::before { content: ''; position: absolute; inset: 0 -4vw; background: radial-gradient(ellipse, #c7dfeb, transparent 70%); z-index: -1 }
+aside::before { content: ''; position: absolute; inset: 9% -3%; background: var(--wash); border-radius: 48% 52% 64% 36% / 57% 39% 61% 43%; z-index: -1 }
 #phone { position: relative; width: min(100%, 390px, 49dvh); height: min(86dvh, 810px); border-radius: 36px; border: 8px solid #19232d; box-shadow: 0 0 0 2px #74818b, 0 28px 48px -18px #142e464d; overflow: hidden; background: #080b10; color: #ebf2fa }
 #preview { position: absolute; inset: 0 }
-#status { position: absolute; top: 42%; width: 100%; text-align: center; color: inherit; pointer-events: none }
+#status { position: absolute; top: 42%; width: 100%; margin: 0; text-align: center; pointer-events: none }
 #toggle { display: none }
 @media (max-width: 800px), (max-height: 640px) {
   body { display: block; padding: 0 4vw; max-width: 620px }
+  main { padding-inline: 4px }
+  section { scroll-margin-top: 5vh }
   #toggle { display: block; position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); white-space: nowrap; box-shadow: 0 4px 20px #1234 }
-  aside { position: fixed; inset: 0; background: #f7f6f0; visibility: hidden; padding: 6px 8px 72px; gap: 8px }
+  aside { position: fixed; inset: 0; background: var(--paper); visibility: hidden; padding: 6px 8px 72px; gap: 8px }
+  aside::before { display: none }
   .open aside { visibility: visible }
   #phone { width: min(100%, 410px); height: 100%; border-radius: 22px; border-width: 4px }
   .open { overflow: hidden }
-  footer { padding-bottom: 70px }
+  footer { padding-bottom: 90px }
 }
