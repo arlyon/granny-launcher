@@ -66,26 +66,24 @@ void main() {
   testWidgets('tour unlocks only after a correct PIN and can close', (
     tester,
   ) async {
-    var unlocks = 0;
-    var closed = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AdminOverlay(
-          onUnlocked: () => unlocks++,
-          onClose: () => closed = true,
-        ),
-      ),
-    );
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    Navigator.of(
+      tester.element(find.byType(Scaffold)),
+    ).push(MaterialPageRoute<void>(builder: (_) => const AdminOverlay()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
     await tester.enterText(find.byType(EditableText), '1234');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(unlocks, 0);
+    expect(find.text('Incorrect PIN'), findsOneWidget);
     await tester.enterText(find.byType(EditableText), '1996');
     await tester.pump();
-    expect(unlocks, 1);
+    expect(find.text('Admin Settings'), findsOneWidget);
+    expect(find.text('Appearance'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.close));
-    expect(closed, isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminOverlay), findsNothing);
   });
 
   testWidgets('tour SOS completes without starting the phone flow', (

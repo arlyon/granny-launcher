@@ -14,6 +14,7 @@ import '../services/contacts_service.dart';
 import '../services/app_service.dart';
 import '../services/update_service.dart';
 import '../services/notif_service.dart';
+import '../services/preview_device.dart';
 import 'admin/contact_picker.dart';
 import 'admin/app_picker.dart';
 import 'admin/church_mode_settings.dart';
@@ -22,16 +23,15 @@ const _kPin = '1996';
 const _kMaxContacts = 6;
 
 class AdminOverlay extends StatefulWidget {
-  const AdminOverlay({super.key, this.onUnlocked, this.onClose});
+  const AdminOverlay({super.key, this.initialChapter = 'lock'});
 
-  final VoidCallback? onUnlocked;
-  final VoidCallback? onClose;
+  final String initialChapter;
 
   @override
-  State<AdminOverlay> createState() => _AdminOverlayState();
+  State<AdminOverlay> createState() => AdminOverlayState();
 }
 
-class _AdminOverlayState extends State<AdminOverlay>
+class AdminOverlayState extends State<AdminOverlay>
     with SingleTickerProviderStateMixin {
   bool _unlocked = false;
   bool _showError = false;
@@ -62,13 +62,40 @@ class _AdminOverlayState extends State<AdminOverlay>
     super.dispose();
   }
 
+  late String _pending = widget.initialChapter;
+
+  void navigate(String chapter) {
+    final route = ModalRoute.of(context)!;
+    Navigator.of(context).popUntil((r) => r == route);
+    _pending = chapter;
+    if (chapter == 'lock') {
+      _pinController.clear();
+      setState(() {
+        _unlocked = false;
+        _showError = false;
+      });
+    }
+    if (!_unlocked) {
+      preview?.chapter('lock');
+      return;
+    }
+    final page = _Page.values
+        .where((item) => item.chapter == chapter)
+        .firstOrNull;
+    if (page == null) {
+      preview?.chapter('settings');
+    } else {
+      page.open(context);
+    }
+  }
+
   void _onPinCompleted(String pin) {
     if (pin == _kPin) {
-      if (widget.onUnlocked case final onUnlocked?) return onUnlocked();
       setState(() {
         _unlocked = true;
         _showError = false;
       });
+      if (preview != null) navigate(_pending == 'lock' ? 'settings' : _pending);
     } else {
       setState(() => _showError = true);
       _shakeController.forward(from: 0).then((_) {
@@ -85,7 +112,7 @@ class _AdminOverlayState extends State<AdminOverlay>
         backgroundColor: const Color(0xFF111111),
         leading: IconButton(
           icon: const Icon(Icons.close, color: Colors.white, size: 32),
-          onPressed: widget.onClose ?? () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           _unlocked ? 'Admin Settings' : 'Admin Access',
@@ -105,6 +132,9 @@ class _AdminOverlayState extends State<AdminOverlay>
                   ),
                   tooltip: 'Android Settings',
                   onPressed: () async {
+                    if (preview case final device?) {
+                      return device.simulate('Android Settings');
+                    }
                     const channel = MethodChannel('granny_launcher/system');
                     try {
                       await channel.invokeMethod<void>('openSettings');
@@ -177,7 +207,7 @@ class _AdminOverlayState extends State<AdminOverlay>
                 length: 4,
                 obscureText: true,
                 autofocus: true,
-                closeKeyboardWhenCompleted: widget.onUnlocked == null,
+                closeKeyboardWhenCompleted: preview == null,
                 controller: _pinController,
                 defaultPinTheme: defaultTheme,
                 focusedPinTheme: focusedTheme,
@@ -220,6 +250,30 @@ enum _Page {
   device('Device management', Icons.admin_panel_settings_outlined);
 
   const _Page(this.label, this.icon);
+
+  String get chapter => switch (this) {
+    _Page.contacts ||
+    _Page.apps ||
+    _Page.sos ||
+    _Page.updates => 'manage-$name',
+    _ => name,
+  };
+
+  Future<void> open(BuildContext context) async {
+    preview?.chapter(chapter);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(label)),
+          body: _AdminSettings(page: this),
+        ),
+      ),
+    );
+    if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+      preview?.chapter('settings');
+    }
+  }
+
   final String label;
   final IconData icon;
 }
@@ -290,9 +344,12 @@ class _AdminSettingsState extends State<_AdminSettings> {
           );
         case _Page.device:
           _isDeviceOwner =
-              await _channel.invokeMethod<bool>('isDeviceOwner') ?? false;
+              preview == null &&
+              (await _channel.invokeMethod<bool>('isDeviceOwner') ?? false);
         case _Page.updates:
-          _appVersion = (await PackageInfo.fromPlatform()).version;
+          _appVersion = preview == null
+              ? (await PackageInfo.fromPlatform()).version
+              : 'Web preview';
         default:
           break;
       }
@@ -437,6 +494,9 @@ class _AdminSettingsState extends State<_AdminSettings> {
   }
 
   Future<void> _pickBackgroundImage() async {
+    if (preview case final device?) {
+      return device.simulate('Android photo picker');
+    }
     final picker = ImagePicker();
     final picked = await picker.pickImage(source: ImageSource.gallery);
     if (picked == null) return;
@@ -457,6 +517,7 @@ class _AdminSettingsState extends State<_AdminSettings> {
   }
 
   Future<void> _exitLauncher() async {
+    if (preview case final device?) return device.simulate('Launcher chooser');
     try {
       await _channel.invokeMethod<void>('showLauncherChooser');
     } catch (_) {
@@ -577,14 +638,7 @@ class _AdminSettingsState extends State<_AdminSettings> {
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: Text(item.label)),
-                      body: _AdminSettings(page: item),
-                    ),
-                  ),
-                ),
+                onTap: () => item.open(context),
               ),
           ],
         ],
@@ -1130,7 +1184,9 @@ class _AdminSettingsState extends State<_AdminSettings> {
       _isCheckingUpdate = true;
       _updateStatus = null;
     });
-    final status = await UpdateService().checkForUpdates();
+    final status = preview == null
+        ? await UpdateService().checkForUpdates()
+        : 'Demo only · No update downloaded';
     if (mounted) {
       setState(() {
         _isCheckingUpdate = false;
@@ -1222,6 +1278,9 @@ class _AdminSettingsState extends State<_AdminSettings> {
         OutlinedButton.icon(
           onPressed: () async {
             try {
+              if (preview case final device?) {
+                return device.simulate('Notification access');
+              }
               await NotifService.settings();
             } on PlatformException {
               if (mounted) {

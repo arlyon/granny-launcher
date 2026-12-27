@@ -9,6 +9,7 @@ import 'package:native_geofence/native_geofence.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../models/church_place.dart';
+import 'preview_device.dart';
 
 /// Runs in the plugin's headless engine, not MainActivity's engine. Use the
 /// registered android_intent_plus plugin to reach our private native receiver;
@@ -66,6 +67,13 @@ class ChurchModeService extends ChangeNotifier {
   Future<void> initialize() async {
     if (_initialized || busy) return;
     _initialized = true;
+    if (preview != null) {
+      _places = [
+        ChurchPlace(name: 'St Mary’s', latitude: 51.5, longitude: -0.12),
+      ];
+      dndGranted = locationGranted = backgroundGranted = locationEnabled = true;
+      return;
+    }
     await _run(() async {
       await refresh();
       await NativeGeofenceManager.instance.initialize();
@@ -75,6 +83,7 @@ class ChurchModeService extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    if (preview != null) return;
     final data = await channel.invokeMapMethod<String, dynamic>(
       'getChurchMode',
     );
@@ -114,6 +123,11 @@ class ChurchModeService extends ChangeNotifier {
   }
 
   Future<void> _save(bool nextEnabled, List<ChurchPlace> nextPlaces) async {
+    if (preview != null) {
+      _places = nextPlaces;
+      enabled = nextEnabled;
+      return;
+    }
     // Persist the authoritative config first. Old/deleted geofence events are
     // then ignored even if removing a geofence fails or callbacks are queued.
     await channel.invokeMethod<void>('setChurchMode', {
@@ -175,6 +189,7 @@ class ChurchModeService extends ChangeNotifier {
   });
 
   Future<bool> retry() => _run(() async {
+    if (preview != null) return;
     await refresh();
     await NativeGeofenceManager.instance.initialize();
     await _syncGeofences();
@@ -182,6 +197,7 @@ class ChurchModeService extends ChangeNotifier {
   });
 
   Future<void> _requestLocation() async {
+    if (preview != null) return;
     await channel.invokeMethod<void>('leaveLockTask');
     if (!await Permission.locationWhenInUse.request().isGranted) {
       throw StateError('Allow precise location access in Android settings.');
@@ -194,6 +210,20 @@ class ChurchModeService extends ChangeNotifier {
   }
 
   Future<Position> currentLocation() async {
+    if (preview != null) {
+      return Position(
+        latitude: 51.5,
+        longitude: -0.12,
+        timestamp: DateTime.now(),
+        accuracy: 10,
+        altitude: 0,
+        altitudeAccuracy: 0,
+        heading: 0,
+        headingAccuracy: 0,
+        speed: 0,
+        speedAccuracy: 0,
+      );
+    }
     await channel.invokeMethod<void>('leaveLockTask');
     if (!await Permission.locationWhenInUse.request().isGranted) {
       throw StateError('Allow precise location access first.');
@@ -210,10 +240,14 @@ class ChurchModeService extends ChangeNotifier {
   }
 
   Future<void> openDndSettings() async {
+    if (preview case final device?) {
+      return device.simulate('Do Not Disturb settings');
+    }
     await _run(() => channel.invokeMethod<void>('openDndSettings'));
   }
 
   Future<void> openAppSettings() async {
+    if (preview case final device?) return device.simulate('Location settings');
     await _run(() => channel.invokeMethod<void>('openAppSettings'));
   }
 

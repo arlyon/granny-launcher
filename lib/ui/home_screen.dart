@@ -12,6 +12,7 @@ import '../services/communication_service.dart';
 import '../services/notif_service.dart';
 import '../services/storage_service.dart';
 import '../services/weather_service.dart';
+import '../services/preview_device.dart';
 import '../main.dart' show backgroundImageNotifier;
 
 class HomeScreen extends StatefulWidget {
@@ -26,10 +27,12 @@ class _HomeScreenState extends State<HomeScreen> {
   late final _inbox = NotifService(openSmsInbox: () => _shortcut(phone: false));
   final _battery = Battery();
   final _timers = <Timer>[];
-  late final StreamSubscription<BatteryState> _batteryChanges;
+  StreamSubscription<BatteryState>? _batteryChanges;
+  static const _tabs = ['home', 'messages', 'updates'];
+  final _admin = GlobalKey<AdminOverlayState>();
   int _currentPage = 0;
   final _weatherService = WeatherService();
-  late final AppLifecycleListener _lifecycle;
+  AppLifecycleListener? _lifecycle;
   Weather? _weather;
   bool _checkingWeather = false;
   DateTime? _nextWeatherCheck;
@@ -43,6 +46,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    if (preview case final device?) {
+      device.navigate = _navigate;
+      _batteryLevel = 92;
+      _weather = Weather(18, 0, true, _now);
+      _timers.add(
+        Timer.periodic(
+          const Duration(seconds: 30),
+          (_) => setState(() => _now = DateTime.now()),
+        ),
+      );
+      return;
+    }
     _fetchBattery();
     _timers.addAll([
       Timer.periodic(
@@ -81,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _refreshWeather() async {
+    if (preview != null) return;
     final now = DateTime.now();
     if (_checkingWeather ||
         _currentPage != 0 ||
@@ -116,6 +132,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _shortcut({required bool phone}) async {
+    if (preview case final device?) {
+      return device.simulate(phone ? 'Phone' : 'Messages');
+    }
     final store = StorageService();
     final cfg =
         QuickActionIntent.tryParse(
@@ -144,7 +163,28 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _navigate(String chapter) {
+    final tab = _tabs.indexOf(chapter);
+    if (tab < 0 && !['contacts', 'apps', 'sos'].contains(chapter)) {
+      final admin = _admin.currentState;
+      if (admin == null) {
+        _showPinOverlay(chapter);
+      } else {
+        admin.navigate(chapter);
+      }
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _firstHomeTap = null;
+    setState(() => _currentPage = tab < 0 ? 0 : tab);
+    preview!.chapter(chapter);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _homeTabKey.currentState?.reveal(chapter),
+    );
+  }
+
   void _select(int page) {
+    if (preview?.currentChapter != _tabs[page]) preview?.chapter(_tabs[page]);
     setState(() => _currentPage = page);
     if (page != 0) {
       _inbox.refresh();
@@ -163,14 +203,23 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _showPinOverlay() async {
+  Future<void> _showPinOverlay([String chapter = 'lock']) async {
+    if (preview != null) setState(() => _currentPage = 0);
+    preview?.chapter('lock');
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const AdminOverlay(),
+        builder: (_) => AdminOverlay(key: _admin, initialChapter: chapter),
         fullscreenDialog: true,
       ),
     );
+    if (!mounted) return;
     _homeTabKey.currentState?.reload();
+    if (preview != null &&
+        ModalRoute.of(context)?.isCurrent == true &&
+        _currentPage == 0 &&
+        preview!.inAdmin) {
+      preview!.chapter('home');
+    }
   }
 
   @override
@@ -178,8 +227,8 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final timer in _timers) {
       timer.cancel();
     }
-    _lifecycle.dispose();
-    _batteryChanges.cancel();
+    _lifecycle?.dispose();
+    _batteryChanges?.cancel();
     _inbox.dispose();
     super.dispose();
   }

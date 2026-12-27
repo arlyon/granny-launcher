@@ -7,6 +7,7 @@ import '../models/pinned_app.dart';
 import '../services/contacts_service.dart';
 import '../services/app_service.dart';
 import '../services/storage_service.dart';
+import '../services/preview_device.dart';
 import 'widgets/contact_card.dart';
 import 'widgets/app_icon_tile.dart';
 import 'widgets/sos_button.dart';
@@ -60,6 +61,15 @@ class HomeTabState extends State<HomeTab> {
   String? _sosNumber;
   bool _loading = true;
   bool _torchOn = false;
+  final _appsAnchor = GlobalKey();
+  final _contactsAnchor = GlobalKey();
+
+  void reveal(String chapter) {
+    final anchor = chapter == 'apps' ? _appsAnchor : _contactsAnchor;
+    if (anchor.currentContext case final target?) {
+      Scrollable.ensureVisible(target);
+    }
+  }
 
   @override
   void initState() {
@@ -121,6 +131,10 @@ class HomeTabState extends State<HomeTab> {
   }
 
   Future<void> _callContact(AppContact contact) async {
+    if (preview case final device?) {
+      device.chapter('contacts');
+      return device.simulate('Calling ${contact.name}');
+    }
     final uri = Uri.parse('tel:${contact.phoneNumber}');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
@@ -130,12 +144,17 @@ class HomeTabState extends State<HomeTab> {
   static const _systemChannel = MethodChannel('granny_launcher/system');
 
   Future<void> _launchApp(PinnedApp app) async {
+    if (preview case final device?) {
+      device.chapter('apps');
+      return device.simulate('Opening ${app.label}');
+    }
     await _systemChannel.invokeMethod('launchApp', {
       'package': app.packageName,
     });
   }
 
   Future<void> _showAssistant() async {
+    if (preview case final device?) return device.simulate('Voice assistant');
     for (final method in const ['startVoiceCommand', 'showAssistant']) {
       try {
         if (await _systemChannel.invokeMethod<bool>(method) == true) return;
@@ -150,6 +169,7 @@ class HomeTabState extends State<HomeTab> {
   }
 
   Future<void> _toggleTorch() async {
+    if (preview != null) return setState(() => _torchOn = !_torchOn);
     try {
       if (_torchOn) {
         await TorchLight.disableTorch();
@@ -194,6 +214,7 @@ class HomeTabState extends State<HomeTab> {
   Widget _sectionHeader(String title) {
     return Text(
       title,
+      key: title == 'Apps' ? _appsAnchor : _contactsAnchor,
       style: const TextStyle(
         color: Color(0xFFBDCAD8),
         fontSize: 18,
@@ -254,7 +275,17 @@ class HomeTabState extends State<HomeTab> {
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Row(
         children: [
-          Expanded(child: SosButton(sosNumber: _sosNumber)),
+          Expanded(
+            child: SosButton(
+              sosNumber: _sosNumber,
+              onDemoHold: preview == null
+                  ? null
+                  : () {
+                      preview!.chapter('sos');
+                      preview!.simulate('No call or text sent');
+                    },
+            ),
+          ),
           const SizedBox(width: 12),
           SizedBox.square(
             dimension: 72,

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 import 'services/church_mode_service.dart';
 import 'services/update_service.dart';
+import 'services/preview_device.dart';
 import 'ui/home_screen.dart';
 
 @pragma('vm:entry-point')
@@ -64,6 +65,7 @@ class GrannyLauncherApp extends StatelessWidget {
       builder: (context, scaleIndex, _) {
         return MaterialApp(
           title: 'Granny Launcher',
+          scaffoldMessengerKey: preview?.messenger,
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             scaffoldBackgroundColor: const Color(0xFF080B10),

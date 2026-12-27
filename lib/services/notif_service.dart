@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'preview_device.dart';
+
 enum EntryKind { call, sms, missed, chat, alert }
 
 class InboxEntry {
@@ -110,6 +112,19 @@ class NotifService extends ChangeNotifier {
 
   Future<void> refresh([InboxEntry? handled]) async {
     if (_disposed || (!_visible && handled == null)) return;
+    if (preview case final device?) {
+      if (handled != null) {
+        device.rows.removeWhere((row) => row['thread'] == handled.thread);
+      }
+      inbox = Inbox({
+        'connected': true,
+        'calls': true,
+        'sms': true,
+        'rows': device.rows,
+      });
+      notifyListeners();
+      return;
+    }
     final generation = ++_generation;
     try {
       final data = await _channel.invokeMapMethod<Object?, Object?>(
@@ -160,6 +175,14 @@ class NotifService extends ChangeNotifier {
 
   Future<bool> act(InboxEntry entry, String operation) async {
     try {
+      if (preview case final device?) {
+        if (operation == 'open') {
+          device.simulate('Opening ${entry.app}');
+        } else {
+          await refresh(entry);
+        }
+        return true;
+      }
       if (operation == 'handled') {
         await refresh(entry);
         return !failed;
